@@ -55,6 +55,25 @@ st.markdown(
 
 st.markdown("---")
 
+# ===== Model Info Expander =====
+with st.expander("ℹ️ About This Prediction Engine (click to expand)"):
+    st.markdown(
+        """
+        | Detail | Value |
+        |--------|-------|
+        | Algorithm | Random Forest Classifier |
+        | Trees | 150 |
+        | Training samples | 5,000 synthetic records |
+        | Test accuracy | 85.10% |
+        | Output classes | Low · Medium · High risk |
+        | Input features | 7 environmental indicators |
+
+        The model computes a probability distribution across three risk classes. The class with the
+        highest probability becomes the predicted risk level. Adjust the parameters below to explore
+        how different environmental conditions affect the prediction.
+        """
+    )
+
 # ===== Prediction Form =====
 st.markdown("## 📝 Input Parameters")
 
@@ -221,6 +240,51 @@ else:
         "Region": ["Tropical", "Temperate", "Arid"]
     })
     st.dataframe(scenarios, width='stretch', hide_index=True)
+
+# ===== Risk Level Guide =====
+st.markdown("<br><br>", unsafe_allow_html=True)
+st.markdown("## 📖 Understanding the Risk Levels")
+
+g1, g2, g3 = st.columns(3)
+with g1:
+    st.markdown(
+        """
+        <div class="cs-card" style="border-color: rgba(16,185,129,0.4) !important;">
+            <h3 style="color: #10b981 !important;">✅ LOW RISK</h3>
+            <p style="color: #94a3b8; font-size: 0.85rem; line-height: 1.7;">
+                Stable environmental conditions. Routine monitoring is sufficient.
+                No immediate supply chain action required.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+with g2:
+    st.markdown(
+        """
+        <div class="cs-card" style="border-color: rgba(245,158,11,0.4) !important;">
+            <h3 style="color: #f59e0b !important;">⚠️ MEDIUM RISK</h3>
+            <p style="color: #94a3b8; font-size: 0.85rem; line-height: 1.7;">
+                Elevated climate factors detected. Consider preventive measures:
+                identify alternative suppliers and buffer inventory.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+with g3:
+    st.markdown(
+        """
+        <div class="cs-card" style="border-color: rgba(239,68,68,0.4) !important;">
+            <h3 style="color: #ef4444 !important;">🚨 HIGH RISK</h3>
+            <p style="color: #94a3b8; font-size: 0.85rem; line-height: 1.7;">
+                Severe conditions detected. Activate contingency plans,
+                reroute shipments and increase safety stock immediately.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
 
 # ===== Disclaimer =====
 st.markdown("<br><br>", unsafe_allow_html=True)

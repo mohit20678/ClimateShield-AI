@@ -1,8 +1,19 @@
+![ClimateShield AI Banner](assets/banner.gif)
+
 # 🌍 ClimateShield AI - Streamlit Web Application
 
 ## AI-Powered Climate Risk Prediction and Supply Chain Early Warning System
 
 A **full-fledged, interactive web application** built with Streamlit that runs the actual trained Random Forest machine learning model for live climate risk prediction.
+
+### 🚀 [👉 CLICK HERE TO VIEW THE LIVE WEBSITE 👈](https://climateshield-ai-5ct4fvd6anefeat9oxmxer.streamlit.app)
+
+[![Live Site](https://img.shields.io/badge/●%20LIVE-Streamlit%20Cloud-00d4aa?style=for-the-badge&logo=streamlit)](https://climateshield-ai-5ct4fvd6anefeat9oxmxer.streamlit.app)
+[![Python](https://img.shields.io/badge/Python-3.8%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-Random%20Forest-F79320?style=for-the-badge&logo=scikit-learn&logoColor=white)](https://scikit-learn.org/)
+[![License](https://img.shields.io/badge/Internship-Project%202026-6366f1?style=for-the-badge)](https://github.com/mohit20678/ClimateShield-AI)
+
+> **Live, interactive, and free to explore.** The app auto-updates from this repository — every push to `main` goes live within 2 minutes.
 
 ---
 
