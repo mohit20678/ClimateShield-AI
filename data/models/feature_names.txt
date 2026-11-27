@@ -1,0 +1,7 @@
+temperature
+humidity
+rainfall
+co2_level
+wind_speed
+season_encoded
+region_encoded
