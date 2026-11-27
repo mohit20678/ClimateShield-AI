@@ -175,6 +175,31 @@ details = {
 for key, value in details.items():
     st.markdown(f"**{key}:** {value}")
 
+# ===== Portfolio Download =====
+st.markdown("<br><br>", unsafe_allow_html=True)
+st.markdown("## 📄 Project Portfolio")
+st.markdown(
+    "<p style='color: #94a3b8;'>Download the complete 6-page project portfolio PDF "
+    "(following the 1M1B Project to Portfolio format).</p>",
+    unsafe_allow_html=True
+)
+
+portfolio_path = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "ClimateShield_AI_Project_Portfolio.pdf"
+)
+if os.path.exists(portfolio_path):
+    with open(portfolio_path, "rb") as pdf_file:
+        st.download_button(
+            label="⬇️ Download Project Portfolio (PDF)",
+            data=pdf_file.read(),
+            file_name="ClimateShield_AI_Project_Portfolio.pdf",
+            mime="application/pdf",
+            width='stretch'
+        )
+else:
+    st.caption("Portfolio PDF will be available shortly.")
+
 # ===== Disclaimer =====
 st.markdown("<br><br>", unsafe_allow_html=True)
 disclaimer()

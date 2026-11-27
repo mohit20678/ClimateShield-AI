@@ -15,6 +15,12 @@ A **full-fledged, interactive web application** built with Streamlit that runs t
 
 > **Live, interactive, and free to explore.** The app auto-updates from this repository — every push to `main` goes live within 2 minutes.
 
+### 📄 Project Portfolio
+The complete **6-page Project Portfolio PDF** (1M1B "Project to Portfolio" format) is available here:
+[**ClimateShield_AI_Project_Portfolio.pdf**](ClimateShield_AI_Project_Portfolio.pdf)
+
+It can also be downloaded directly from the **Team & About** page of the live website.
+
 ---
 
 ## 👥 Team Members
