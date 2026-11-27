@@ -9,6 +9,7 @@ import streamlit as st
 CUSTOM_CSS = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined');
 
 /* ===== Animated Background Mesh ===== */
 .stApp {
@@ -499,6 +500,24 @@ h1[data-testid="stHeader"], .stTitle {
 /* ===== Metric Value Glow on Hover ===== */
 [data-testid="stMetric"]:hover [data-testid="stMetricValue"] {
     text-shadow: 0 0 16px rgba(0, 212, 170, 0.6) !important;
+}
+
+/* ===== Fix icon font ligature glitch (keyboard_double text) ===== */
+[data-testid="stSidebarCollapseButton"],
+[data-testid="stSidebarCollapseButton"] * {
+    font-family: 'Material Symbols Outlined' !important;
+}
+/* Hide any raw ligature text that leaks through */
+.material-symbols-outlined {
+    font-family: 'Material Symbols Outlined' !important;
+    font-weight: normal;
+    font-style: normal;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
 }
 
 /* ===== Reduced Motion ===== */
