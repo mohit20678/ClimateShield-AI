@@ -434,6 +434,73 @@ hr { border-color: rgba(0, 212, 170, 0.25) !important; }
 }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
 
+/* ===== Custom Gradient Page Titles ===== */
+h1[data-testid="stHeader"], .stTitle {
+    background: linear-gradient(90deg, #ffffff, #00d4aa) !important;
+    -webkit-background-clip: text !important;
+    -webkit-text-fill-color: transparent !important;
+}
+
+/* ===== Polished Sliders ===== */
+[data-testid="stSlider"] .stSliderThumb {
+    box-shadow: 0 0 14px rgba(0, 212, 170, 0.75) !important;
+    border: 2px solid #ffffff !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+}
+[data-testid="stSlider"] .stSliderThumb:hover {
+    transform: scale(1.25) !important;
+    box-shadow: 0 0 22px rgba(0, 212, 170, 1) !important;
+}
+[data-testid="stSlider"] [data-testid="stSliderTrack"] {
+    background: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* ===== Polished Selectboxes ===== */
+[data-testid="stSelectbox"] > div > div {
+    border: 1px solid rgba(0, 212, 170, 0.35) !important;
+    border-radius: 10px !important;
+    transition: all 0.3s ease !important;
+}
+[data-testid="stSelectbox"] > div > div:hover {
+    border-color: #00d4aa !important;
+    box-shadow: 0 0 18px rgba(0, 212, 170, 0.2) !important;
+}
+
+/* ===== Polished Expanders ===== */
+.streamlit-expanderHeader {
+    font-weight: 600 !important;
+    color: #00d4aa !important;
+}
+
+/* ===== Animated Alert Boxes ===== */
+[data-testid="stAlert"] {
+    border-radius: 12px !important;
+    border: 1px solid rgba(0, 212, 170, 0.25) !important;
+    animation: fadeInUp 0.6s ease both !important;
+}
+
+/* ===== Animated Prediction Result Glow ===== */
+@keyframes resultPop {
+    0% { opacity: 0; transform: scale(0.94) translateY(20px); }
+    60% { opacity: 1; transform: scale(1.02) translateY(0); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+.result-card {
+    animation: resultPop 0.7s cubic-bezier(0.16, 1, 0.3, 1) both !important;
+}
+@keyframes iconFloat {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-10px) scale(1.08); }
+}
+.result-icon {
+    animation: iconFloat 2.5s ease-in-out infinite !important;
+}
+
+/* ===== Metric Value Glow on Hover ===== */
+[data-testid="stMetric"]:hover [data-testid="stMetricValue"] {
+    text-shadow: 0 0 16px rgba(0, 212, 170, 0.6) !important;
+}
+
 /* ===== Reduced Motion ===== */
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {

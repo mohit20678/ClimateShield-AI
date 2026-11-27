@@ -151,15 +151,16 @@ if predict_btn:
     # Main risk badge
     st.markdown(
         f"""
-        <div style="
+        <div class="result-card" style="
             background: rgba({int(color[1:3], 16)}, {int(color[3:5], 16)}, {int(color[5:7], 16)}, 0.15);
             border: 1px solid {color};
             border-radius: 16px;
             padding: 2rem;
             text-align: center;
             margin: 1rem 0;
+            box-shadow: 0 0 40px rgba({int(color[1:3], 16)}, {int(color[3:5], 16)}, {int(color[5:7], 16)}, 0.25);
         ">
-            <div style="font-size: 3rem;">{icon}</div>
+            <div class="result-icon" style="font-size: 3rem;">{icon}</div>
             <div style="font-family: 'Space Grotesk', sans-serif; font-size: 2.5rem; font-weight: 700; color: {color};">
                 {result['risk'].upper()} RISK
             </div>
