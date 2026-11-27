@@ -22,3 +22,7 @@ env/
 # OS
 .DS_Store
 Thumbs.db
+
+# Project Portfolio (local submission only - not for GitHub)
+ClimateShield_AI_Project_Portfolio.pdf
+generate_portfolio.py
