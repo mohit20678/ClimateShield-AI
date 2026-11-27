@@ -319,6 +319,11 @@ with tm1:
             <h3 style="color: #f0f4f8;">Mohit Yogesh Hedau</h3>
             <p style="color: #00d4aa; font-weight: 600; font-size: 0.85rem;">MACHINE LEARNING LEAD</p>
             <p style="color: #94a3b8; font-size: 0.82rem;">Model development · Training pipeline · Evaluation</p>
+            <a href="https://github.com/mohit20678" target="_blank" rel="noopener noreferrer"
+               style="display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 1rem;
+                      background: rgba(0,212,170,0.12); border: 1px solid rgba(0,212,170,0.5);
+                      color: #00d4aa; padding: 0.45rem 0.95rem; border-radius: 8px;
+                      font-size: 0.8rem; font-weight: 600; text-decoration: none;">🐙 GitHub Profile</a>
         </div>
         """,
         unsafe_allow_html=True
@@ -331,6 +336,11 @@ with tm2:
             <h3 style="color: #f0f4f8;">Pranavi Udatha</h3>
             <p style="color: #00d4aa; font-weight: 600; font-size: 0.85rem;">DATA SCIENCE & DOCS</p>
             <p style="color: #94a3b8; font-size: 0.82rem;">Dataset design · Reports · Documentation</p>
+            <a href="https://github.com/PranaviUdatha" target="_blank" rel="noopener noreferrer"
+               style="display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 1rem;
+                      background: rgba(0,212,170,0.12); border: 1px solid rgba(0,212,170,0.5);
+                      color: #00d4aa; padding: 0.45rem 0.95rem; border-radius: 8px;
+                      font-size: 0.8rem; font-weight: 600; text-decoration: none;">🐙 GitHub Profile</a>
         </div>
         """,
         unsafe_allow_html=True
