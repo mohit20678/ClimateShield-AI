@@ -7,7 +7,7 @@ import os
 import streamlit as st
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CSS_PATH = os.path.join(BASE_DIR, "static", "style.css")
+CSS_PATH = os.path.join(BASE_DIR, "style.css")
 
 
 def apply_custom_style():
