@@ -15,7 +15,7 @@ def apply_custom_style():
     try:
         with open(CSS_PATH, "r", encoding="utf-8") as f:
             css = f.read()
-        st.markdown(css, unsafe_allow_html=True)
+        st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
     except FileNotFoundError:
         st.markdown("<style>/* stylesheet missing */</style>", unsafe_allow_html=True)
 
