@@ -1,0 +1,97 @@
+/* ClimateShield AI - Static Landing Page Styles */
+:root {
+  --teal: #00d4aa;
+  --bg: #0a0e17;
+  --card: #1a2232;
+  --muted: #94a3b8;
+  --line: #2a3a52;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'Inter', sans-serif;
+  background: linear-gradient(135deg, #0a0e17, #131b26);
+  color: #f0f4f8;
+  line-height: 1.6;
+  min-height: 100vh;
+}
+a { color: inherit; text-decoration: none; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 0 1.5rem; }
+
+.grid-bg {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image:
+    linear-gradient(rgba(0,212,170,.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,170,.04) 1px, transparent 1px);
+  background-size: 55px 55px;
+  animation: pan 20s linear infinite;
+}
+@keyframes pan { to { background-position: 55px 55px; } }
+
+.topbar {
+  position: sticky; top: 0; z-index: 10;
+  background: rgba(10,14,23,.85); backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-inner { display: flex; justify-content: space-between; align-items: center; padding-top: 1rem; padding-bottom: 1rem; }
+.brand { font-family: 'Space Grotesk', sans-serif; font-size: 1.25rem; font-weight: 700; color: var(--teal); }
+.brand span { color: #fff; }
+.topbar nav { display: flex; align-items: center; gap: 1.5rem; font-size: .9rem; color: var(--muted); }
+.topbar nav a:hover { color: var(--teal); }
+.pill { background: rgba(0,212,170,.12); border: 1px solid var(--teal); color: var(--teal) !important; padding: .5rem 1rem; border-radius: 50px; }
+
+.hero { position: relative; z-index: 1; text-align: center; padding-top: 7rem; padding-bottom: 5rem; }
+.badge {
+  display: inline-block; font-size: .78rem; font-weight: 600; letter-spacing: .08em;
+  color: var(--teal); border: 1px solid var(--teal); padding: .45rem 1.1rem;
+  border-radius: 50px; margin-bottom: 1.5rem; animation: glow 3s ease-in-out infinite;
+}
+@keyframes glow {
+  0%,100% { box-shadow: 0 0 12px rgba(0,212,170,.2); }
+  50% { box-shadow: 0 0 28px rgba(0,212,170,.5); }
+}
+h1 { font-family: 'Space Grotesk', sans-serif; font-size: clamp(2.3rem, 6vw, 4.2rem); line-height: 1.1; animation: rise .8s ease both; }
+.grad { background: linear-gradient(90deg, #fff, var(--teal), #7dd3fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.hero p { color: var(--muted); max-width: 620px; margin: 1.5rem auto 2rem; animation: rise .8s ease .2s both; }
+@keyframes rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: translateY(0); } }
+
+.actions { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; animation: rise .8s ease .4s both; }
+.btn { padding: .9rem 1.6rem; border-radius: 8px; font-weight: 600; transition: .3s; }
+.btn:hover { transform: translateY(-3px); }
+.primary { background: var(--teal); color: #071018; box-shadow: 0 8px 25px rgba(0,212,170,.3); }
+.ghost { border: 1px solid var(--line); }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); gap: 1rem; max-width: 760px; margin: 3.5rem auto 0; animation: rise .8s ease .6s both; }
+.stat { background: rgba(26,34,50,.8); border: 1px solid var(--line); border-radius: 14px; padding: 1.5rem 1rem; transition: .3s; }
+.stat:hover { border-color: var(--teal); transform: translateY(-6px); }
+.stat strong { display: block; font-family: 'Space Grotesk', sans-serif; font-size: 2rem; color: var(--teal); }
+.stat span { color: var(--muted); font-size: .8rem; }
+.footnote { display: block; margin-top: 1rem; color: #64748b; font-size: .75rem; }
+
+.section { position: relative; z-index: 1; padding-top: 4rem; padding-bottom: 2rem; }
+.section h2 { font-family: 'Space Grotesk', sans-serif; font-size: 2rem; text-align: center; margin-bottom: 2rem; }
+.team-label { text-align: center; color: var(--teal); margin: -1.2rem 0 2rem; font-size: .9rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px,1fr)); gap: 1.2rem; }
+.cards.two { max-width: 640px; margin: 0 auto; }
+.card { background: rgba(26,34,50,.8); border: 1px solid var(--line); border-radius: 16px; padding: 1.8rem; transition: .3s; }
+.card:hover { border-color: var(--teal); transform: translateY(-6px); box-shadow: 0 14px 35px rgba(0,212,170,.15); }
+.icon { font-size: 1.8rem; margin-bottom: .8rem; }
+.card h3 { font-family: 'Space Grotesk', sans-serif; margin-bottom: .5rem; }
+.card p { color: var(--muted); font-size: .9rem; }
+.member { text-align: center; }
+.avatar { width: 70px; height: 70px; margin: 0 auto 1rem; border-radius: 50%; background: linear-gradient(135deg, var(--teal), #6366f1); color: #071018; font-weight: 700; font-size: 1.3rem; display: flex; align-items: center; justify-content: center; }
+.role { color: var(--teal) !important; font-size: .8rem !important; font-weight: 600; margin-bottom: 1rem !important; }
+.member a { display: inline-block; color: var(--teal); border: 1px solid rgba(0,212,170,.5); padding: .45rem 1rem; border-radius: 8px; font-size: .85rem; background: rgba(0,212,170,.1); }
+
+footer { position: relative; z-index: 1; border-top: 1px solid var(--line); margin-top: 3rem; padding: 2rem 0; text-align: center; }
+.disclaimer { color: var(--muted); font-size: .85rem; max-width: 620px; margin: 0 auto 1rem; }
+.copy { color: #64748b; font-size: .8rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+@media (max-width: 640px) {
+  .topbar nav a:not(.pill) { display: none; }
+  .hero { padding-top: 5rem; }
+}
