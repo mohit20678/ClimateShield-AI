@@ -1,0 +1,2 @@
+# Ensure the stylesheet is counted as CSS by GitHub Linguist
+style.css linguist-language=CSS linguist-generated=false linguist-vendored=false
