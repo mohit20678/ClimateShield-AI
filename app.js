@@ -48,6 +48,16 @@ async function fetchWeather() {
   } finally { $("fetchBtn").disabled = false; }
 }
 
+function showMapWeather(city, d) {
+  const box = $("mapWeather");
+  if (!box) return;
+  box.innerHTML = `
+    <div>Temp<b>${d.temperature}°C</b></div><div>Humidity<b>${d.humidity}%</b></div>
+    <div>Rain<b>${d.rainfall}mm</b></div><div>Wind<b>${d.wind_speed}km/h</b></div>`;
+  if ($("mapCityTitle")) $("mapCityTitle").textContent = city;
+  if ($("mapInfo")) $("mapInfo").textContent = `Observed ${d.observed_at} · ${d.source}`;
+}
+
 /* Features 3,4,5,6: prediction + explainability + actions + what-if + alert */
 async function runPrediction(e) {
   if (e) e.preventDefault();
