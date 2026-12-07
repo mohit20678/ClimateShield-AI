@@ -109,14 +109,15 @@ class handler(BaseHandler):
                 },
             }
 
-            # Feature 5: What-if simulator - rainfall scenarios
+            # Feature 5: What-if simulator - temperature scenarios (top driver)
             if d.get("whatif"):
                 scenarios = []
-                for mult in (0.5, 1.0, 1.5, 2.0):
+                base = d["temperature"]
+                for shift in (-5, 0, 5, 12):
                     v = dict(d)
-                    v["rainfall"] = round(d["rainfall"] * mult, 1)
+                    v["temperature"] = round(base + shift, 1)
                     p, pr = predict_one(v)
-                    scenarios.append({"rainfall": v["rainfall"],
+                    scenarios.append({"temperature": v["temperature"],
                                       "risk": risk_label(p),
                                       "high_prob": round(float(pr[list(labels).index("high")]), 4)})
                 result["whatif"] = scenarios

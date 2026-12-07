@@ -122,7 +122,7 @@ function showResult(d) {
   if (d.whatif) {
     $("whatifBox").hidden = false;
     $("scenarioGrid").innerHTML = d.whatif.map(s => `
-      <div class="${s.risk === "high" ? "hi" : ""}"><b>${s.rainfall} mm</b>
+      <div class="${s.risk === "high" ? "hi" : ""}"><b>${s.temperature}°C</b>
       ${s.risk.toUpperCase()} risk<br><small>P(high) = ${Math.round(s.high_prob*100)}%</small></div>`).join("");
   }
 }
