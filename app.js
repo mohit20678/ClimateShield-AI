@@ -44,7 +44,7 @@ async function fetchWeather() {
     $("fetchStatus").textContent = `✓ Live from ${d.source} · ${d.observed_at}`;
     showMapWeather(city, d);
   } catch (e) {
-    $("fetchStatus").textContent = "Live weather unavailable — adjust sliders manually.";
+    $("fetchStatus").textContent = "Live weather unavailable: " + e.message;
   } finally { $("fetchBtn").disabled = false; }
 }
 
