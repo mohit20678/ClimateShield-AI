@@ -9,6 +9,9 @@
     { "source": "/api/predict", "destination": "/api/predict.py" },
     { "source": "/api/health", "destination": "/api/health.py" },
     { "source": "/api/info", "destination": "/api/info.py" },
-    { "source": "/api/options", "destination": "/api/options.py" }
+    { "source": "/api/options", "destination": "/api/options.py" },
+    { "source": "/api/cities", "destination": "/api/cities.py" },
+    { "source": "/api/weather", "destination": "/api/weather.py" },
+    { "source": "/api/trends", "destination": "/api/trends.py" }
   ]
 }

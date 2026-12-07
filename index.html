@@ -3,134 +3,140 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="ClimateShield AI - Real-data climate risk prediction for supply chains.">
+  <meta name="description" content="ClimateShield AI - Live climate risk prediction for supply chains using real data.">
   <title>ClimateShield AI — Climate Risk Intelligence</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="grid"></div>
+  <div class="orb orb1"></div><div class="orb orb2"></div>
 
   <header>
     <div class="wrap nav">
       <a class="logo" href="#top">🌍 ClimateShield<span>.AI</span></a>
       <nav>
-        <a href="#predict">Predict</a>
-        <a href="#model">Model</a>
-        <a href="#data">Data</a>
+        <a href="#predict">Predict</a><a href="#map">Map</a>
+        <a href="#explain">Why</a><a href="#trends">Trends</a>
         <a class="pill" href="#predict">Try it →</a>
       </nav>
     </div>
   </header>
 
   <main>
+    <!-- HERO -->
     <section class="hero wrap" id="top">
       <div class="badge"><i></i> LIVE · REAL CLIMATE DATA</div>
       <h1>Climate risk,<br><em>before</em> the disruption.</h1>
-      <p class="lead">Enter today's conditions. Get an instant Low / Medium / High supply-chain risk signal.</p>
+      <p class="lead">Real weather → real prediction. Know if your supply chain is at Low, Medium or High risk — instantly.</p>
       <div class="hero-stats">
         <div><b data-count="10960">0</b><span>real observations</span></div>
         <div><b data-count="10">0</b><span>Indian cities</span></div>
         <div><b data-count="200">0</b><span>decision trees</span></div>
         <div><b data-count="99.95" data-dec="2">0</b><span>% test accuracy</span></div>
       </div>
-      <div class="hero-actions">
-        <a href="#predict" class="btn primary">Run prediction</a>
-        <a href="#data" class="btn ghost">See the data</a>
-      </div>
+      <div class="hero-actions"><a href="#predict" class="btn primary">Run prediction</a><a href="#map" class="btn ghost">Explore map</a></div>
     </section>
 
+    <!-- PREDICT + ALERT -->
     <section class="wrap section" id="predict">
-      <h2>Predict</h2>
-      <p class="sub">Six real climate inputs. One clear answer.</p>
+      <h2>Live Prediction</h2>
+      <p class="sub">Fetch real weather for a city, or adjust the inputs yourself.</p>
+      <div id="alertBox" class="alert hidden"></div>
       <div class="predict-grid">
         <form class="panel" id="form">
-          <label>Temperature <b id="v-temp">32</b>°C
-            <input type="range" id="temp" min="-5" max="50" step="0.5" value="32">
+          <label class="city-label">🌆 City (live weather)
+            <select id="city"><option>Delhi</option><option>Mumbai</option><option>Chennai</option><option>Kolkata</option><option>Hyderabad</option><option>Bengaluru</option><option>Pune</option><option>Ahmedabad</option><option>Jaipur</option><option>Lucknow</option></select>
           </label>
-          <label>Humidity <b id="v-hum">65</b>%
-            <input type="range" id="hum" min="10" max="100" step="1" value="65">
-          </label>
-          <label>Rainfall <b id="v-rain">40</b> mm
-            <input type="range" id="rain" min="0" max="300" step="1" value="40">
-          </label>
-          <label>Wind speed <b id="v-wind">18</b> km/h
-            <input type="range" id="wind" min="0" max="100" step="1" value="18">
-          </label>
-          <label>CO₂ level <b id="v-co2">421</b> ppm
-            <input type="range" id="co2" min="400" max="450" step="0.5" value="421">
-          </label>
+          <button type="button" class="btn fetch" id="fetchBtn">⚡ Fetch live weather</button>
+          <small id="fetchStatus" class="muted"></small>
+          <div class="divider"></div>
+          <label>Temperature <b id="v-temp">32</b>°C<input type="range" id="temp" min="-5" max="50" step="0.5" value="32"></label>
+          <label>Humidity <b id="v-hum">65</b>%<input type="range" id="hum" min="10" max="100" step="1" value="65"></label>
+          <label>Rainfall <b id="v-rain">40</b> mm<input type="range" id="rain" min="0" max="300" step="1" value="40"></label>
+          <label>Wind speed <b id="v-wind">18</b> km/h<input type="range" id="wind" min="0" max="100" step="1" value="18"></label>
+          <label>CO₂ level <b id="v-co2">421</b> ppm<input type="range" id="co2" min="400" max="450" step="0.5" value="421"></label>
           <div class="two">
-            <label>Season
-              <select id="season"><option>spring</option><option selected>summer</option><option>fall</option><option>winter</option></select>
-            </label>
-            <label>Region
-              <select id="region"><option>tropical</option><option selected>temperate</option><option>arid</option></select>
-            </label>
+            <label>Season<select id="season"><option>spring</option><option selected>summer</option><option>fall</option><option>winter</option></select></label>
+            <label>Region<select id="region"><option>tropical</option><option selected>temperate</option><option>arid</option></select></label>
           </div>
           <button class="btn primary full" type="submit" id="run">Analyze →</button>
           <small id="err" class="err"></small>
         </form>
 
         <div class="panel result" id="result">
-          <div class="idle" id="idle">
-            <div class="pulse">◎</div>
-            <p>Ready. Adjust the inputs and run.</p>
-            <small>Model: Random Forest · trained on 10,960 real observations</small>
-          </div>
+          <div class="idle" id="idle"><div class="pulse">◎</div><p>Ready. Fetch live weather or run the model.</p><small>Random Forest · 10,960 real records</small></div>
           <div class="out" id="out" hidden>
             <div class="risk" id="risk">—</div>
             <div class="confidence"><span id="conf">0%</span> confidence</div>
             <div class="bars" id="bars"></div>
-            <p class="note" id="advice"></p>
+            <div class="advice" id="advice"></div>
           </div>
         </div>
       </div>
+
+      <!-- Supply chain actions -->
+      <div class="actions-box" id="actionsBox" hidden>
+        <h3>📦 Supply Chain Actions</h3>
+        <div class="action-grid" id="actionGrid"></div>
+      </div>
+
+      <!-- What-if simulator -->
+      <div class="whatif" id="whatifBox" hidden>
+        <h3>🔮 What-if Simulator <small>rainfall scenarios</small></h3>
+        <div class="scenario-grid" id="scenarioGrid"></div>
+      </div>
+
+      <!-- Explainable AI -->
+      <div class="explain" id="explainBox" hidden>
+        <h3>🧠 Explainable AI <small>why this risk?</small></h3>
+        <div class="factor-grid" id="factorGrid"></div>
+      </div>
     </section>
 
-    <section class="wrap section" id="model">
-      <h2>How it works</h2>
-      <p class="sub">200 trees vote. The majority decides.</p>
-      <div class="steps">
-        <div><span>01</span><h3>Inputs</h3><p>Six measured climate conditions.</p></div>
-        <div><span>02</span><h3>Scale</h3><p>Values normalised like during training.</p></div>
-        <div><span>03</span><h3>Vote</h3><p>200 trees vote on the risk class.</p></div>
-        <div><span>04</span><h3>Signal</h3><p>Risk level + confidence.</p></div>
+    <!-- MAP -->
+    <section class="wrap section" id="map">
+      <h2>Explore India</h2>
+      <p class="sub">Click a city to load its real weather and predict.</p>
+      <div class="map-grid">
+        <div class="panel map-panel">
+          <svg viewBox="0 0 100 100" class="india" id="indiaMap" aria-label="Map of India">
+            <path class="land" d="M30,12 L50,8 L70,12 L82,20 L88,32 L92,40 L88,50 L80,60 L76,75 L68,88 L58,92 L50,84 L44,72 L38,60 L30,52 L24,42 L26,28 Z"/>
+            <g id="markers"></g>
+          </svg>
+        </div>
+        <div class="panel city-panel">
+          <h3 id="mapCityTitle">Select a city</h3>
+          <p class="muted" id="mapInfo">Use the map markers or the dropdown above.</p>
+          <div id="mapWeather" class="map-weather"></div>
+          <button class="btn primary full" id="mapPredict">Predict this city →</button>
+        </div>
       </div>
-      <div class="feature-grid" id="features"></div>
     </section>
 
-    <section class="wrap section" id="data">
-      <h2>Data & accuracy</h2>
-      <div class="data-grid">
-        <div class="panel">
-          <h3>Real observations</h3>
-          <p>10,960 daily records from 10 Indian cities, 2022–2024, fetched from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0).</p>
-          <p>Risk labels are transparent threshold rules applied to observed temperature, rain, wind and humidity — not invented outcomes.</p>
-        </div>
-        <div class="panel">
-          <h3>Honest accuracy</h3>
-          <p><b>99.95%</b> on a held-out 20% test set. This measures how well the model reproduces the risk rules on real weather — <em>not</em> real disruption prediction.</p>
-          <p>CO₂ uses published NOAA annual means. No emissions savings are claimed.</p>
-        </div>
+    <!-- TRENDS -->
+    <section class="wrap section" id="trends">
+      <h2>Historical Trends</h2>
+      <p class="sub">Real monthly averages from 10,960 observations (2022–2024).</p>
+      <div class="trend-controls">
+        <select id="trendCity"><option value="ALL">All India</option><option>Delhi</option><option>Mumbai</option><option>Chennai</option><option>Kolkata</option><option>Hyderabad</option><option>Bengaluru</option><option>Pune</option><option>Ahmedabad</option><option>Jaipur</option><option>Lucknow</option></select>
       </div>
+      <div class="panel chart-panel"><div id="trendChart" class="chart"></div></div>
     </section>
 
     <section class="wrap cta">
-      <h2>Built by Carbon Crunchers</h2>
-      <p>Mohit Yogesh Hedau · Pranavi Udatha — AI/ML Internship 2026</p>
-      <div><a class="btn primary" href="https://github.com/mohit20678/ClimateShield-AI" target="_blank" rel="noopener">Source</a></div>
+      <h2>Real data. Real predictions.</h2>
+      <p>Built by Carbon Crunchers · Mohit Yogesh Hedau & Pranavi Udatha</p>
+      <div><a class="btn primary" href="https://github.com/mohit20678/climateshield-ai-app" target="_blank" rel="noopener">Source</a></div>
     </section>
   </main>
 
   <footer class="wrap">
-    <p>Prototype for internship evaluation. Real weather data · rule-based labels · no real-world validation.</p>
+    <p>Prototype for internship evaluation. Real weather data · rule-based labels · no real-world validation or emission claims.</p>
   </footer>
 
-  <script src="config.js"></script>
-  <script src="config.js"></script>
-  <script src="app.js"></script>
+  <script src="config.js"></script><script src="app.js"></script>
 </body>
 </html>
