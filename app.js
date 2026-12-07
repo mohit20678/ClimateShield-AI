@@ -261,6 +261,17 @@ async function loadAccuracy() {
   } catch(e) { $("accBig").textContent = "—"; $("accDetail").textContent = "Metrics unavailable."; }
 }
 
+/* Proof of real data */
+async function loadProof() {
+  try {
+    const r = await fetch(`${API}/sample`), d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    $("proofMeta").textContent = `${d.total_records.toLocaleString()} real records · ${d.cities} cities · ${d.date_range[0]} to ${d.date_range[1]} · ${d.license}`;
+    $("sampleRows").innerHTML = d.sample.map(s => `
+      <div class="row"><span>${s.date}</span> ${s.city} | ${s.temperature}°C | ${s.humidity}% | ${s.rainfall}mm | ${s.wind_speed}km/h | <b>${s.climate_risk}</b></div>`).join("");
+  } catch(e) { $("proofMeta").textContent = "Data proof unavailable."; }
+}
+
 /* Feature 7: historical trend dashboard */
 async function loadTrends() {
   const city = $("trendCity").value;
@@ -304,6 +315,6 @@ document.addEventListener("DOMContentLoaded", () => {
   $("shareBtn").addEventListener("click", shareLink);
   $("exportBtn").addEventListener("click", exportCSV);
   $("boardRefresh").addEventListener("click", loadBoard);
-  animateCounters(); loadMap(); loadTrends(); loadBoard(); loadAccuracy(); renderHistory(); applyUrlParams();
+  animateCounters(); loadMap(); loadTrends(); loadBoard(); loadAccuracy(); loadProof(); renderHistory(); applyUrlParams();
   setInterval(loadBoard, 60000);
 });
