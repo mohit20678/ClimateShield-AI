@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="ClimateShield AI - Real-data climate risk prediction for supply chains.">
+  <title>ClimateShield AI — Climate Risk Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="grid"></div>
+
+  <header>
+    <div class="wrap nav">
+      <a class="logo" href="#top">🌍 ClimateShield<span>.AI</span></a>
+      <nav>
+        <a href="#predict">Predict</a>
+        <a href="#model">Model</a>
+        <a href="#data">Data</a>
+        <a class="pill" href="#predict">Try it →</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap" id="top">
+      <div class="badge"><i></i> LIVE · REAL CLIMATE DATA</div>
+      <h1>Climate risk,<br><em>before</em> the disruption.</h1>
+      <p class="lead">Enter today's conditions. Get an instant Low / Medium / High supply-chain risk signal.</p>
+      <div class="hero-stats">
+        <div><b data-count="10960">0</b><span>real observations</span></div>
+        <div><b data-count="10">0</b><span>Indian cities</span></div>
+        <div><b data-count="200">0</b><span>decision trees</span></div>
+        <div><b data-count="99.95" data-dec="2">0</b><span>% test accuracy</span></div>
+      </div>
+      <div class="hero-actions">
+        <a href="#predict" class="btn primary">Run prediction</a>
+        <a href="#data" class="btn ghost">See the data</a>
+      </div>
+    </section>
+
+    <section class="wrap section" id="predict">
+      <h2>Predict</h2>
+      <p class="sub">Six real climate inputs. One clear answer.</p>
+      <div class="predict-grid">
+        <form class="panel" id="form">
+          <label>Temperature <b id="v-temp">32</b>°C
+            <input type="range" id="temp" min="-5" max="50" step="0.5" value="32">
+          </label>
+          <label>Humidity <b id="v-hum">65</b>%
+            <input type="range" id="hum" min="10" max="100" step="1" value="65">
+          </label>
+          <label>Rainfall <b id="v-rain">40</b> mm
+            <input type="range" id="rain" min="0" max="300" step="1" value="40">
+          </label>
+          <label>Wind speed <b id="v-wind">18</b> km/h
+            <input type="range" id="wind" min="0" max="100" step="1" value="18">
+          </label>
+          <label>CO₂ level <b id="v-co2">421</b> ppm
+            <input type="range" id="co2" min="400" max="450" step="0.5" value="421">
+          </label>
+          <div class="two">
+            <label>Season
+              <select id="season"><option>spring</option><option selected>summer</option><option>fall</option><option>winter</option></select>
+            </label>
+            <label>Region
+              <select id="region"><option>tropical</option><option selected>temperate</option><option>arid</option></select>
+            </label>
+          </div>
+          <button class="btn primary full" type="submit" id="run">Analyze →</button>
+          <small id="err" class="err"></small>
+        </form>
+
+        <div class="panel result" id="result">
+          <div class="idle" id="idle">
+            <div class="pulse">◎</div>
+            <p>Ready. Adjust the inputs and run.</p>
+            <small>Model: Random Forest · trained on 10,960 real observations</small>
+          </div>
+          <div class="out" id="out" hidden>
+            <div class="risk" id="risk">—</div>
+            <div class="confidence"><span id="conf">0%</span> confidence</div>
+            <div class="bars" id="bars"></div>
+            <p class="note" id="advice"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section" id="model">
+      <h2>How it works</h2>
+      <p class="sub">200 trees vote. The majority decides.</p>
+      <div class="steps">
+        <div><span>01</span><h3>Inputs</h3><p>Six measured climate conditions.</p></div>
+        <div><span>02</span><h3>Scale</h3><p>Values normalised like during training.</p></div>
+        <div><span>03</span><h3>Vote</h3><p>200 trees vote on the risk class.</p></div>
+        <div><span>04</span><h3>Signal</h3><p>Risk level + confidence.</p></div>
+      </div>
+      <div class="feature-grid" id="features"></div>
+    </section>
+
+    <section class="wrap section" id="data">
+      <h2>Data & accuracy</h2>
+      <div class="data-grid">
+        <div class="panel">
+          <h3>Real observations</h3>
+          <p>10,960 daily records from 10 Indian cities, 2022–2024, fetched from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0).</p>
+          <p>Risk labels are transparent threshold rules applied to observed temperature, rain, wind and humidity — not invented outcomes.</p>
+        </div>
+        <div class="panel">
+          <h3>Honest accuracy</h3>
+          <p><b>99.95%</b> on a held-out 20% test set. This measures how well the model reproduces the risk rules on real weather — <em>not</em> real disruption prediction.</p>
+          <p>CO₂ uses published NOAA annual means. No emissions savings are claimed.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap cta">
+      <h2>Built by Carbon Crunchers</h2>
+      <p>Mohit Yogesh Hedau · Pranavi Udatha — AI/ML Internship 2026</p>
+      <div><a class="btn primary" href="https://github.com/mohit20678/ClimateShield-AI" target="_blank" rel="noopener">Source</a></div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <p>Prototype for internship evaluation. Real weather data · rule-based labels · no real-world validation.</p>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
