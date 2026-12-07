@@ -1,6 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "",
-  "outputDirectory": ".",
-  "github": { "silent": true }
+  "functions": {
+    "api/**/*.py": {
+      "maxDuration": 30
+    }
+  }
 }
