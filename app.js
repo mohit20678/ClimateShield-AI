@@ -99,6 +99,9 @@ function showResult(d) {
     high:"Severe conditions. Activate contingency plan, reroute and increase stock.",
   }[d.risk];
 
+  $("shareRow").hidden = false;
+  saveHistory(d);
+
   // Feature 6: early warning alert
   const a = d.alert, box = $("alertBox");
   box.className = "alert " + c;
@@ -166,6 +169,98 @@ async function selectCity(city) {
   } catch(e) { $("mapInfo").textContent = "Live weather unavailable for this city."; }
 }
 
+/* Feature 9: shareable link + history + export */
+function saveHistory(d) {
+  try {
+    const list = JSON.parse(localStorage.getItem("cs_history") || "[]");
+    list.unshift({ time: new Date().toLocaleTimeString(), risk: d.risk,
+      city: currentInputs().city, conf: d.confidence });
+    localStorage.setItem("cs_history", JSON.stringify(list.slice(0,5)));
+    renderHistory();
+  } catch(e) {}
+}
+
+function renderHistory() {
+  try {
+    const list = JSON.parse(localStorage.getItem("cs_history") || "[]");
+    if (!list.length) { $("historyList").innerHTML = '<p class="muted">No predictions yet — run one above.</p>'; return; }
+    $("historyList").innerHTML = list.map(h => `
+      <div class="history-item"><span>${h.time} · ${h.city}</span>
+        <span><b class="${riskClass(h.risk)}" style="color:inherit">${h.risk.toUpperCase()}</b> · ${Math.round(h.conf*100)}%</span></div>`).join("");
+  } catch(e) {}
+}
+
+function shareLink() {
+  const v = currentInputs(), p = new URLSearchParams();
+  ["temperature","humidity","rainfall","co2_level","wind_speed"].forEach(k => p.set(k, v[k]));
+  p.set("season", v.season); p.set("region", v.region); p.set("city", v.city);
+  const url = location.origin + location.pathname + "?" + p.toString();
+  navigator.clipboard.writeText(url).then(() => {
+    $("shareMsg").textContent = "✓ Link copied — open it to see this exact prediction.";
+  }).catch(() => { $("shareMsg").textContent = "Copy failed: " + url; });
+}
+
+function exportCSV() {
+  const v = currentInputs();
+  let csv = "type,key,value,risk,confidence\n";
+  ["temperature","humidity","rainfall","co2_level","wind_speed","season","region"].forEach(k =>
+    csv += `input,${k},${v[k]},,\n`);
+  csv += `result,risk,${$("risk").textContent},${$("risk").textContent},${$("conf").textContent}\n`;
+  const rows = [...document.querySelectorAll("#scenarioGrid>div")];
+  rows.forEach(r => csv += `whatif,${r.innerText.replace(/\n/g," ")},,,\n`);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv"}));
+  a.download = "climateshield_prediction.csv"; a.click();
+  $("shareMsg").textContent = "✓ CSV downloaded.";
+}
+
+function applyUrlParams() {
+  const p = new URLSearchParams(location.search);
+  if (!p.has("temperature")) return;
+  ["temperature","humidity","rainfall","co2_level","wind_speed"].forEach(k => {
+    if (p.has(k)) { const el = $(k); if (el) el.value = p.get(k); }
+  });
+  ["season","region","city"].forEach(k => {
+    if (p.has(k)) { const el = $(k); if (el) el.value = p.get(k); }
+  });
+  ["temp|v-temp","hum|v-hum","rain|v-rain","wind|v-wind","co2|v-co2"].forEach(s => {
+    const [a,b]=s.split("|"); const el=$(a); if(el) el.dispatchEvent(new Event("input",{bubbles:true}));
+  });
+  setTimeout(runPrediction, 400);
+}
+
+/* Feature 8: Live Risk Board */
+async function loadBoard() {
+  $("boardGrid").innerHTML = '<p class="muted">Loading live risk for all cities…</p>';
+  try {
+    const r = await fetch(`${API}/riskboard`), d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    $("boardTime").textContent = `Updated ${new Date().toLocaleTimeString()} · ${d.source}`;
+    $("boardGrid").innerHTML = d.cities.map(c => `
+      <div class="board-card" data-city="${c.city}">
+        <div class="city">${c.city}</div>
+        <div class="wx">${c.temperature}°C · ${c.humidity}% · ${c.rainfall}mm</div>
+        <span class="badge-risk ${c.risk}">${c.risk}</span>
+        <div class="wx">${Math.round(c.confidence*100)}% confidence</div>
+      </div>`).join("");
+    $("boardGrid").querySelectorAll(".board-card").forEach(el =>
+      el.addEventListener("click", () => { selectCity(el.dataset.city);
+        document.getElementById("predict").scrollIntoView({behavior:"smooth"}); }));
+  } catch(e) { $("boardGrid").innerHTML = '<p class="muted">Board unavailable: '+e.message+'</p>'; }
+}
+
+/* Feature 10: accuracy breakdown */
+async function loadAccuracy() {
+  try {
+    const r = await fetch(`${API}/metrics`), d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    $("accBig").textContent = (d.accuracy*100).toFixed(2) + "%";
+    $("accDetail").textContent = `Measured on ${d.test_records} held-out real records.`;
+    $("accClasses").innerHTML = d.per_class.map(c => `
+      <div class="acc-row"><span>${c.class}</span><div class="track"><div class="fill" style="width:${c.f1*100}%;background:var(--teal)"></div></div><span>F1 ${(c.f1*100).toFixed(1)}%</span></div>`).join("");
+  } catch(e) { $("accBig").textContent = "—"; $("accDetail").textContent = "Metrics unavailable."; }
+}
+
 /* Feature 7: historical trend dashboard */
 async function loadTrends() {
   const city = $("trendCity").value;
@@ -206,5 +301,9 @@ document.addEventListener("DOMContentLoaded", () => {
   $("form").addEventListener("submit", runPrediction);
   $("fetchBtn").addEventListener("click", fetchWeather);
   $("trendCity").addEventListener("change", loadTrends);
-  animateCounters(); loadMap(); loadTrends();
+  $("shareBtn").addEventListener("click", shareLink);
+  $("exportBtn").addEventListener("click", exportCSV);
+  $("boardRefresh").addEventListener("click", loadBoard);
+  animateCounters(); loadMap(); loadTrends(); loadBoard(); loadAccuracy(); renderHistory(); applyUrlParams();
+  setInterval(loadBoard, 60000);
 });

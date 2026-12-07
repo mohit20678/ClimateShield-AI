@@ -18,8 +18,8 @@
     <div class="wrap nav">
       <a class="logo" href="#top">🌍 ClimateShield<span>.AI</span></a>
       <nav>
-        <a href="#predict">Predict</a><a href="#map">Map</a>
-        <a href="#explain">Why</a><a href="#trends">Trends</a>
+        <a href="#predict">Predict</a><a href="#board">Board</a><a href="#map">Map</a>
+        <a href="#explain">Why</a><a href="#trends">Trends</a><a href="#accuracy">Accuracy</a>
         <a class="pill" href="#predict">Try it →</a>
       </nav>
     </div>
@@ -94,6 +94,19 @@
         <h3>🧠 Explainable AI <small>why this risk?</small></h3>
         <div class="factor-grid" id="factorGrid"></div>
       </div>
+
+      <!-- Share + Export -->
+      <div class="share-row" id="shareRow" hidden>
+        <button class="btn ghost small" id="shareBtn">🔗 Copy share link</button>
+        <button class="btn ghost small" id="exportBtn">⬇ Export CSV</button>
+        <span id="shareMsg" class="muted"></span>
+      </div>
+
+      <!-- Recent predictions history -->
+      <div class="history" id="historyBox">
+        <h3>🕘 Recent Predictions <small>saved in your browser</small></h3>
+        <div id="historyList" class="history-list"><p class="muted">No predictions yet — run one above.</p></div>
+      </div>
     </section>
 
     <!-- MAP -->
@@ -116,6 +129,14 @@
       </div>
     </section>
 
+    <!-- LIVE RISK BOARD -->
+    <section class="wrap section" id="board">
+      <h2>Live Risk Board</h2>
+      <p class="sub">All 10 cities · real weather right now · auto-refreshes every 60s.</p>
+      <div class="board-head"><span id="boardTime" class="muted"></span><button class="btn ghost small" id="boardRefresh">↻ Refresh now</button></div>
+      <div class="panel board-panel"><div id="boardGrid" class="board-grid"><p class="muted">Loading live risk for all cities…</p></div></div>
+    </section>
+
     <!-- TRENDS -->
     <section class="wrap section" id="trends">
       <h2>Historical Trends</h2>
@@ -124,6 +145,16 @@
         <select id="trendCity"><option value="ALL">All India</option><option>Delhi</option><option>Mumbai</option><option>Chennai</option><option>Kolkata</option><option>Hyderabad</option><option>Bengaluru</option><option>Pune</option><option>Ahmedabad</option><option>Jaipur</option><option>Lucknow</option></select>
       </div>
       <div class="panel chart-panel"><div id="trendChart" class="chart"></div></div>
+    </section>
+
+    <!-- ACCURACY BREAKDOWN -->
+    <section class="wrap section" id="accuracy">
+      <h2>Model Accuracy</h2>
+      <p class="sub">Measured on held-out real data — not a claim, a calculation.</p>
+      <div class="acc-grid">
+        <div class="panel"><div class="acc-big" id="accBig">—</div><p class="muted" id="accDetail"></p></div>
+        <div class="panel"><div id="accClasses" class="acc-classes"></div></div>
+      </div>
     </section>
 
     <section class="wrap cta">

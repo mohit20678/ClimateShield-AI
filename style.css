@@ -110,6 +110,31 @@ select{width:100%;padding:.65rem .8rem;margin-top:.4rem;background:#0b1420;color
 .col .val{font-size:.62rem;color:var(--text);margin-bottom:4px}
 .col .lbl{font-size:.65rem;color:var(--muted);margin-top:6px}
 
+/* New features */
+.btn.small{padding:.55rem 1rem;font-size:.78rem}
+.share-row{max-width:920px;margin:1.2rem auto 0;display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}
+.history,.board-panel,.acc-grid{max-width:920px;margin:1.5rem auto 0}
+.history h3{margin-bottom:.8rem}
+.history-list{display:flex;flex-direction:column;gap:.5rem}
+.history-item{background:#0d1624;border:1px solid var(--line);border-radius:10px;padding:.7rem 1rem;display:flex;justify-content:space-between;align-items:center;gap:1rem;font-size:.8rem;color:var(--muted);animation:up .4s ease}
+.history-item b{font-family:'Space Grotesk';text-transform:capitalize}
+.board-head{max-width:920px;margin:0 auto .8rem;display:flex;justify-content:space-between;align-items:center}
+.board-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.8rem}
+.board-card{background:#0d1624;border:1px solid var(--line);border-radius:12px;padding:1rem;text-align:center;transition:.3s;cursor:pointer}
+.board-card:hover{border-color:var(--teal);transform:translateY(-4px)}
+.board-card .city{font-family:'Space Grotesk';font-weight:700;font-size:.9rem}
+.board-card .wx{font-size:.72rem;color:var(--muted);margin:.4rem 0}
+.board-card .badge-risk{display:inline-block;padding:.2rem .7rem;border-radius:50px;font-size:.7rem;font-weight:700;text-transform:uppercase}
+.board-card .badge-risk.low{background:rgba(38,208,124,.15);color:var(--green)}
+.board-card .badge-risk.medium{background:rgba(255,176,32,.15);color:var(--amber)}
+.board-card .badge-risk.high{background:rgba(255,84,112,.15);color:var(--red)}
+.acc-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem}
+.acc-big{font-family:'Space Grotesk';font-size:3rem;color:var(--teal);text-align:center}
+.acc-classes{display:flex;flex-direction:column;gap:.6rem}
+.acc-row{display:flex;align-items:center;gap:.7rem;font-size:.8rem;color:var(--muted)}
+.acc-row span:first-child{width:55px;text-transform:capitalize;color:var(--text)}
+.acc-row .track{height:7px}
+
 .cta{text-align:center;padding:4rem 0 2rem}
 .cta p{color:var(--muted);margin:.8rem 0 1.4rem}
 footer{padding:2rem 0;text-align:center;color:#64748b;font-size:.8rem;border-top:1px solid var(--line)}
