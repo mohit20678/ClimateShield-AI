@@ -86,7 +86,7 @@ function showResult(d) {
   rk.className = "risk " + c;
   $("conf").textContent = Math.round(d.confidence * 100) + "%";
 
-  const colors = {low:"#26d07c", medium:"#ffb020", high:"#ff5470"};
+  const colors = {low:"#3ddc97", medium:"#f5b942", high:"#ff5a6e"};
   const order = ["low","medium","high"];
   $("bars").innerHTML = order.map(k => `
     <div><span>${k}</span><div class="track"><div class="fill" style="width:0%;background:${colors[k]}"></div></div><span>${Math.round(d.probabilities[k]*100)}%</span></div>`).join("");
@@ -143,7 +143,7 @@ async function loadMap() {
       const rk = mapRisk[c.name] ? mapRisk[c.name].risk : "low";
       const tmp = mapRisk[c.name] ? Math.round(mapRisk[c.name].temperature) : "";
       return `<g class="city-marker" data-city="${c.name}" style="cursor:pointer">
-        <circle class="pulse" cx="${c.x}" cy="${c.y}" r="1.5" stroke="${rk === "low" ? "#4dff9e" : rk === "medium" ? "#ffc542" : "#ff4d6d"}"/>
+        <circle class="pulse" cx="${c.x}" cy="${c.y}" r="1.5" stroke="${rk === "low" ? "#3ddc97" : rk === "medium" ? "#f5b942" : "#ff5a6e"}"/>
         <circle class="marker ${rk}" cx="${c.x}" cy="${c.y}" r="2.1"/>
         <text class="marker-label" x="${c.x+2.8}" y="${c.y-0.5}">${c.name}</text>
         <text class="marker-temp" x="${c.x+2.8}" y="${c.y+1.7}">${tmp}°C · ${rk.toUpperCase()}</text>
