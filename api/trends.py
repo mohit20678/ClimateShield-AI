@@ -8,7 +8,7 @@ from collections import defaultdict
 from shared import BaseHandler, reply
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-CSV = os.path.join(BASE, "data", "climate_risk_real.csv")
+CSV = os.path.join(BASE, "data", "climate_risk_combined.csv")
 
 
 def monthly(city=None):
@@ -42,6 +42,6 @@ class handler(BaseHandler):
             else:
                 data = monthly()
             reply(self, 200, {"scope": city or "ALL", "months": data,
-                              "source": "10,960 real Open-Meteo records, 2022-2024"})
+                              "source": "18,270 real records: Open-Meteo + Kaggle, 2022-2025"})
         except Exception as e:
             reply(self, 500, {"error": str(e)})

@@ -301,9 +301,9 @@ async function loadProof() {
   try {
     const r = await fetch(`${API}/sample`), d = await r.json();
     if (!r.ok) throw new Error(d.error);
-    $("proofMeta").textContent = `${d.total_records.toLocaleString()} real records · ${d.cities} cities · ${d.date_range[0]} to ${d.date_range[1]} · ${d.license}`;
+    $("proofMeta").textContent = `${d.total_records.toLocaleString()} real records · ${d.cities} cities · ${d.date_range[0]} to ${d.date_range[1]} · 2 sources: Open-Meteo + Kaggle (both CC BY 4.0)`;
     $("sampleRows").innerHTML = d.sample.map(s => `
-      <div class="row"><span>${s.date}</span> ${s.city} | ${s.temperature}°C | ${s.humidity}% | ${s.rainfall}mm | ${s.wind_speed}km/h | <b>${s.climate_risk}</b></div>`).join("");
+      <div class="row"><span>${s.date}</span> ${s.City || s.city} | ${s.temperature}°C | ${s.humidity}% | ${s.rainfall}mm | ${s.wind_speed}km/h | <b>${s.climate_risk}</b> <span>[${s.source}]</span></div>`).join("");
   } catch(e) { $("proofMeta").textContent = "Data proof unavailable."; }
 }
 

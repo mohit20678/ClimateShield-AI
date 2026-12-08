@@ -16,7 +16,7 @@ FEATURES = ["temperature", "humidity", "rainfall", "co2_level", "wind_speed",
             "season", "region"]
 IMPORTANCE = dict(zip(FEATURES, [34.54, 23.62, 18.83, 17.46, 4.36, 0.87, 0.32]))
 
-# Real training ranges from the 10,960-record dataset
+# Real training ranges from the 18,270-record dataset
 RANGES = {
     "temperature": (18, 38), "humidity": (40, 85), "rainfall": (0, 12),
     "co2_level": (418, 425), "wind_speed": (5, 25),

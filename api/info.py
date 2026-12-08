@@ -20,7 +20,7 @@ class handler(BaseHTTPRequestHandler):
     def do_GET(self):
         reply(self, 200, {
             "model": "Random Forest (200 trees)",
-            "data": "10,960 real Open-Meteo records",
+            "data": "18,270 real records: Open-Meteo + Kaggle",
             "classes": list(encoders["target"].classes_),
             "note": "Rule-based labels on real weather. Prototype."
         })

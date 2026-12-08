@@ -9,7 +9,7 @@ from shared import BaseHandler, reply
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 MODELS = os.path.join(BASE, "models")
-DATA = os.path.join(BASE, "data", "climate_risk_real.csv")
+DATA = os.path.join(BASE, "data", "climate_risk_combined.csv")
 
 model = joblib.load(os.path.join(MODELS, "model.joblib"))
 scaler = joblib.load(os.path.join(MODELS, "scaler.joblib"))

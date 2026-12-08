@@ -48,7 +48,7 @@ def options():
 def info():
     return {
         "model": "Random Forest (200 trees)",
-        "data": "10,960 real Open-Meteo records",
+        "data": "18,270 real records: Open-Meteo + Kaggle",
         "classes": list(encoders["target"].classes_),
         "note": "Rule-based labels on real weather. Prototype, not validated on disruptions.",
     }
