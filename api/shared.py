@@ -7,16 +7,16 @@ from http.server import BaseHTTPRequestHandler
 BASE = os.path.dirname(os.path.abspath(__file__))
 
 CITIES = {
-    "Delhi": {"lat": 28.6139, "lon": 77.2090, "region": "temperate", "x": 63, "y": 22},
-    "Mumbai": {"lat": 19.0760, "lon": 72.8777, "region": "tropical", "x": 35, "y": 58},
-    "Chennai": {"lat": 13.0827, "lon": 80.2707, "region": "tropical", "x": 80, "y": 82},
-    "Kolkata": {"lat": 22.5726, "lon": 88.3639, "region": "tropical", "x": 90, "y": 40},
-    "Hyderabad": {"lat": 17.3850, "lon": 78.4867, "region": "temperate", "x": 62, "y": 66},
-    "Bengaluru": {"lat": 12.9716, "lon": 77.5946, "region": "temperate", "x": 52, "y": 83},
-    "Pune": {"lat": 18.5204, "lon": 73.8567, "region": "temperate", "x": 42, "y": 68},
-    "Ahmedabad": {"lat": 23.0225, "lon": 72.5714, "region": "arid", "x": 33, "y": 42},
-    "Jaipur": {"lat": 26.9124, "lon": 75.7873, "region": "arid", "x": 50, "y": 30},
-    "Lucknow": {"lat": 26.8467, "lon": 80.9462, "region": "temperate", "x": 75, "y": 25},
+    "Delhi": {"lat": 28.6139, "lon": 77.2090, "region": "temperate", "x": 56, "y": 24},
+    "Mumbai": {"lat": 19.0760, "lon": 72.8777, "region": "tropical", "x": 36, "y": 50},
+    "Chennai": {"lat": 13.0827, "lon": 80.2707, "region": "tropical", "x": 61, "y": 73},
+    "Kolkata": {"lat": 22.5726, "lon": 88.3639, "region": "tropical", "x": 80, "y": 44},
+    "Hyderabad": {"lat": 17.3850, "lon": 78.4867, "region": "temperate", "x": 56, "y": 61},
+    "Bengaluru": {"lat": 12.9716, "lon": 77.5946, "region": "temperate", "x": 49, "y": 74},
+    "Pune": {"lat": 18.5204, "lon": 73.8567, "region": "temperate", "x": 41, "y": 53},
+    "Ahmedabad": {"lat": 23.0225, "lon": 72.5714, "region": "arid", "x": 35, "y": 41},
+    "Jaipur": {"lat": 26.9124, "lon": 75.7873, "region": "arid", "x": 48, "y": 30},
+    "Lucknow": {"lat": 26.8467, "lon": 80.9462, "region": "temperate", "x": 63, "y": 29},
 }
 
 SEASON = {1:"winter",2:"winter",3:"spring",4:"spring",5:"spring",
