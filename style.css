@@ -105,7 +105,7 @@ select{width:100%;padding:.65rem .8rem;margin-top:.4rem;background:#0b1420;color
 @keyframes dash{to{stroke-dashoffset:-30}}
 .india .map-grid line{stroke:rgba(0,224,176,.1);stroke-width:.2}
 .radar-arcs circle{fill:none;stroke:rgba(0,224,176,.13);stroke-width:.25}
-.radar-arcs .sweep{fill:rgba(0,224,176,.07);stroke:rgba(0,224,176,.3);stroke-width:.3;transform-origin:50px 48px;animation:sweep 6s linear infinite}
+.radar-arcs .sweep{fill:rgba(0,224,176,.07);stroke:rgba(0,224,176,.3);stroke-width:.3;transform-origin:40px 46px;animation:sweep 6s linear infinite}
 @keyframes sweep{to{transform:rotate(360deg)}}
 .marker{cursor:pointer;transition:.25s;stroke:#04121c;stroke-width:.5;filter:url(#glowDot)}
 .marker.low{fill:#4dff9e}.marker.medium{fill:#ffc542}.marker.high{fill:#ff4d6d}
