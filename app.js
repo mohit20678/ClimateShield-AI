@@ -132,11 +132,12 @@ function showResult(d) {
 
 /* Feature 2: interactive India map - risk-coloured, annotated */
 let mapRisk = {};
+let scenario = "current";
 async function loadMap() {
   try {
-    const [cr, br] = await Promise.all([fetch(`${API}/cities`), fetch(`${API}/riskboard`)]);
+    const [cr, br] = await Promise.all([fetch(`${API}/cities`), fetch(`${API}/riskboard?scenario=${scenario}`)]);
     const d = await cr.json();
-    try { const b = await br.json(); (b.cities || []).forEach(c => mapRisk[c.city] = c); } catch(e) {}
+    try { const b = await br.json(); mapRisk = {}; (b.cities || []).forEach(c => mapRisk[c.city] = c); } catch(e) {}
     const g = $("markers");
     g.innerHTML = d.cities.map(c => {
       const rk = mapRisk[c.name] ? mapRisk[c.name].risk : "low";
@@ -149,6 +150,9 @@ async function loadMap() {
       </g>`;
     }).join("");
     g.querySelectorAll(".city-marker").forEach(el => el.addEventListener("click", () => selectCity(el.dataset.city)));
+    if ($("scNote")) $("scNote").textContent = scenario === "stress"
+      ? "STRESS TEST — real weather +12°C and 6× rainfall. This is a scenario, not a current observation."
+      : "Showing real current conditions from Open-Meteo.";
     ["low","medium","high"].forEach(c => {
       document.querySelectorAll(`.marker.${c}`).forEach(m => m.setAttribute("stroke", c === "low" ? "#26d07c" : c === "medium" ? "#ffb020" : "#ff5470"));
       document.querySelectorAll(`.pulse`).forEach(p => p.setAttribute("stroke", "#00e0b0"));
@@ -245,7 +249,7 @@ function applyUrlParams() {
 async function loadBoard() {
   $("boardGrid").innerHTML = '<p class="muted">Loading live risk for all cities…</p>';
   try {
-    const r = await fetch(`${API}/riskboard`), d = await r.json();
+    const r = await fetch(`${API}/riskboard?scenario=${scenario}`), d = await r.json();
     if (!r.ok) throw new Error(d.error);
     $("boardTime").textContent = `Updated ${new Date().toLocaleTimeString()} · ${d.source}`;
     $("boardGrid").innerHTML = d.cities.map(c => `
@@ -327,6 +331,16 @@ document.addEventListener("DOMContentLoaded", () => {
   $("shareBtn").addEventListener("click", shareLink);
   $("exportBtn").addEventListener("click", exportCSV);
   $("boardRefresh").addEventListener("click", loadBoard);
+  $("scCurrent").addEventListener("click", () => {
+    scenario = "current";
+    $("scCurrent").classList.add("active"); $("scStress").classList.remove("active");
+    loadMap(); loadBoard();
+  });
+  $("scStress").addEventListener("click", () => {
+    scenario = "stress";
+    $("scStress").classList.add("active"); $("scCurrent").classList.remove("active");
+    loadMap(); loadBoard();
+  });
   animateCounters(); loadMap(); loadTrends(); loadBoard(); loadAccuracy(); loadProof(); renderHistory(); applyUrlParams();
   setInterval(loadBoard, 60000);
 });

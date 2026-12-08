@@ -96,17 +96,32 @@ select{width:100%;padding:.65rem .8rem;margin-top:.4rem;background:#0b1420;color
 .map-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:1.5rem;max-width:920px;margin:0 auto}
 .map-panel{display:flex;align-items:center;justify-content:center;min-height:360px}
 .india{width:100%;max-width:420px;height:auto}
-.india .land{fill:rgba(0,224,176,.07);stroke:var(--teal);stroke-width:.6;filter:drop-shadow(0 0 3px rgba(0,224,176,.35))}
-.india .map-grid line{stroke:rgba(0,224,176,.09);stroke-width:.25}
+/* 3D tilted map */
+.map-panel{perspective:900px;overflow:hidden;position:relative}
+.india{transform:rotateX(22deg) rotateZ(-2deg) translateZ(0);transform-style:preserve-3d;
+  filter:drop-shadow(0 22px 18px rgba(0,0,0,.55));animation:tilt 8s ease-in-out infinite}
+@keyframes tilt{0%,100%{transform:rotateX(22deg) rotateZ(-2deg)}50%{transform:rotateX(18deg) rotateZ(1deg)}}
+.india .land{fill:url(#landGrad);stroke:#00e0b0;stroke-width:.7;filter:drop-shadow(0 0 4px rgba(0,224,176,.5))}
+.india .map-grid line{stroke:rgba(0,224,176,.12);stroke-width:.25}
 .india .radar{animation:radarPulse 6s ease-in-out infinite;transform-origin:55px 50px}
-@keyframes radarPulse{0%,100%{opacity:.5;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}
-.marker{cursor:pointer;transition:.3s;stroke-width:.6}
-.marker.low{fill:#26d07c}.marker.medium{fill:#ffb020}.marker.high{fill:#ff5470}
-.marker:hover,.marker.active{fill:#fff;r:2.7;filter:drop-shadow(0 0 5px #fff)}
-.pulse{animation:ping 2.8s ease-out infinite;opacity:.7}
-@keyframes ping{0%{r:1.9;opacity:.8}100%{r:4.5;opacity:0}}
-.marker-label{font-size:2px;fill:#e6f7f3;font-weight:700;pointer-events:none}
-.marker-temp{font-size:1.7px;fill:var(--muted);pointer-events:none}
+@keyframes radarPulse{0%,100%{opacity:.4;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
+.marker{cursor:pointer;transition:.3s;stroke:#07121e;stroke-width:.7;transform:translateZ(6px)}
+.marker.low{fill:#4dff9e;filter:drop-shadow(0 0 3px #4dff9e)}
+.marker.medium{fill:#ffc542;filter:drop-shadow(0 0 4px #ffc542)}
+.marker.high{fill:#ff4d6d;filter:drop-shadow(0 0 5px #ff4d6d)}
+.marker:hover,.marker.active{fill:#fff;r:3;filter:drop-shadow(0 0 6px #fff)}
+.pulse{animation:ping 2.8s ease-out infinite;opacity:.8}
+@keyframes ping{0%{r:1.9;opacity:.8}100%{r:5;opacity:0}}
+.marker-label{font-size:2px;fill:#ffffff;font-weight:700;paint-order:stroke;stroke:#07121e;stroke-width:.5px;pointer-events:none}
+.marker-temp{font-size:1.7px;fill:#b9f7e6;paint-order:stroke;stroke:#07121e;stroke-width:.4px;pointer-events:none}
+.map-legend span{font-weight:600;color:#cbd5e1}
+.lg.low{background:#4dff9e;box-shadow:0 0 8px #4dff9e}
+.lg.med{background:#ffc542;box-shadow:0 0 8px #ffc542}
+.lg.high{background:#ff4d6d;box-shadow:0 0 8px #ff4d6d}
+.scenario-toggle{display:flex;justify-content:center;gap:.5rem;margin:.5rem auto 1rem;max-width:920px}
+.scenario-toggle button{padding:.5rem 1rem;font-size:.75rem;border-radius:50px;border:1px solid var(--line);background:rgba(13,22,36,.95);color:var(--muted);cursor:pointer;transition:.3s;font-family:inherit;font-weight:600}
+.scenario-toggle button.active{border-color:var(--amber);color:var(--amber);background:rgba(255,197,66,.12)}
+.scenario-note{text-align:center;font-size:.72rem;color:var(--muted);max-width:920px;margin:0 auto .8rem}
 .map-legend{display:flex;gap:1rem;justify-content:center;margin-top:.8rem;font-size:.72rem;color:var(--muted)}
 .map-legend span{display:flex;align-items:center;gap:.35rem}
 .lg{width:8px;height:8px;border-radius:50%;display:inline-block}

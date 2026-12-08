@@ -38,9 +38,15 @@ def city_weather(name, info):
     }
 
 
-def assess(name):
+def assess(name, stress=False):
     info = CITIES[name]
     w = city_weather(name, info)
+    if stress:
+        # Honest scenario: hotter + heavier rain than the live observation
+        w["temperature"] = round(w["temperature"] + 12, 1)
+        w["rainfall"] = round(w["rainfall"] * 6 + 120, 1)
+        w["humidity"] = min(100, w["humidity"] + 15)
+        w["wind_speed"] = round(w["wind_speed"] * 1.8, 1)
     s = encoders["season"].transform([w["season"]])[0]
     r = encoders["region"].transform([w["region"]])[0]
     x = np.array([[w["temperature"], w["humidity"], w["rainfall"], 424.61,
@@ -54,17 +60,22 @@ def assess(name):
         "rainfall": w["rainfall"], "wind_speed": w["wind_speed"],
         "season": w["season"], "observed_at": w["observed_at"],
         "risk": LABELS[p], "confidence": round(float(max(probs)), 4),
+        "scenario": "stress" if stress else "current",
     }
 
 
 class handler(BaseHandler):
     def do_GET(self):
         try:
+            import urllib.parse
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            stress = q.get("scenario", ["current"])[0] == "stress"
             with ThreadPoolExecutor(max_workers=5) as ex:
-                results = list(ex.map(assess, CITIES.keys()))
+                results = list(ex.map(lambda n: assess(n, stress), CITIES.keys()))
             order = {"high": 0, "medium": 1, "low": 2}
             results.sort(key=lambda d: (order[d["risk"]], -d["confidence"]))
             reply(self, 200, {"cities": results, "total": len(results),
+                              "scenario": "stress" if stress else "current",
                               "source": "Open-Meteo live weather + Random Forest model"})
         except Exception as e:
             reply(self, 500, {"error": str(e)})

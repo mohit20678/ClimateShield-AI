@@ -113,6 +113,11 @@
     <section class="wrap section" id="map">
       <h2>Explore India</h2>
       <p class="sub">Click a city to load its real weather and predict.</p>
+      <div class="scenario-toggle">
+        <button id="scCurrent" class="active">☀️ Current weather</button>
+        <button id="scStress">🌡️ Stress test (+12°C, heavy rain)</button>
+      </div>
+      <p class="scenario-note" id="scNote">Showing real current conditions from Open-Meteo.</p>
       <div class="map-grid">
         <div class="panel map-panel">
           <svg viewBox="0 0 100 100" class="india" id="indiaMap" aria-label="Map of India">
