@@ -1,39 +1,194 @@
+<div align="center">
+
 # 🌍 ClimateShield AI
 
-**AI-Powered Climate Risk Prediction & Supply Chain Early Warning System**
+### **AI-Powered Climate Risk Prediction & Supply Chain Early Warning System**
 
-A complete full-stack web application: real HTML/CSS/JS frontend + Python FastAPI backend, trained on **10,960 real climate records** from Open-Meteo.
+**A complete full-stack web application — real data, real ML, real-time warnings.**
 
-> **Live on Vercel** — link added after deployment.
+<br>
+
+[![Live Site](https://img.shields.io/badge/●%20LIVE-Vercel-000000?style=for-the-badge&logo=vercel)](https://climateshield-ai-app.vercel.app/)
+[![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
+[![FastAPI](https://img.shields.io/badge/FastAPI-API-009485?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![HTML5](https://img.shields.io/badge/HTML5-Frontend-E34F26?style=for-the-badge&logo=html5&logoColor=white)](https://developer.mozilla.org)
+[![CSS3](https://img.shields.io/badge/CSS3-Styling-1572B6?style=for-the-badge&logo=css3&logoColor=white)](https://developer.mozilla.org)
+[![JavaScript](https://img.shields.io/badge/JavaScript-UI-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](https://developer.mozilla.org)
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-Model-F79320?style=for-the-badge&logo=scikit-learn&logoColor=white)](https://scikit-learn.org)
+[![License](https://img.shields.io/badge/Internship-Project%202026-4F46E5?style=for-the-badge)](https://github.com/mohit20678/climateshield-ai-app)
+
+<br>
+
+### 🚀 [👉 LIVE WEBSITE — CLICK HERE 👈](https://climateshield-ai-app.vercel.app/)
+
+<br>
+
+> *"Climate risk, before the disruption."*
+
+</div>
+
+---
+
+## 🎯 What Is ClimateShield AI?
+
+Supply chains — the journey of a product from raw material to customer — are increasingly disrupted by floods, cyclones, heatwaves and extreme rain. Most businesses react **after** the damage. ClimateShield AI turns **real weather data** into **early warnings**, so businesses can act **before** disruption.
+
+It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, wind, season, region) and instantly returns a **Low / Medium / High** risk classification with confidence, a plain-language explanation and practical supply-chain actions.
 
 ---
 
 ## 👥 Team — Carbon Crunchers
-- **Mohit Yogesh Hedau** — Machine Learning Lead
-- **Pranavi Udatha** — Data Science & Documentation
+
+| Member | Role | GitHub |
+|--------|------|--------|
+| **Mohit Yogesh Hedau** | Machine Learning Lead — model, training pipeline, full-stack deployment | [@mohit20678](https://github.com/mohit20678) |
+| **Pranavi Udatha** | Data Science & Documentation — dataset design, reports, testing | [@PranaviUdatha](https://github.com/PranaviUdatha) |
+
+**Program:** AI/ML Internship 2026 · **1M1B Innovation Journey**
 
 ---
 
-## ✨ What It Does
-Enter six real climate conditions (temperature, humidity, rainfall, CO₂, wind, season, region) and get an instant **Low / Medium / High** supply-chain risk signal with confidence and probability bars.
+## ✨ 12 Working Features
+
+| # | Feature | What it does |
+|---|---------|--------------|
+| 1 | 🌡️ **Live Weather Integration** | Fetches real current weather for 10 Indian cities from Open-Meteo and fills every input automatically |
+| 2 | 🗺️ **Interactive India Map** | Glowing neon map with real geographic outline, state divisions, radar sweep and risk-coloured clickable city markers |
+| 3 | 🧠 **Explainable AI** | Shows which factor drove each prediction, with importance scores and a plain-language "Why this risk?" sentence |
+| 4 | 📦 **Supply Chain Actions** | Practical, risk-specific steps — reroute shipments, buffer stock, find alternate suppliers |
+| 5 | 🔮 **What-if Simulator** | See how risk changes as temperature rises (Low → Medium → High) |
+| 6 | 🚨 **Early Warning Alerts** | Colour-coded alert banner for Low / Medium / High with clear guidance |
+| 7 | 📈 **Historical Trends** | Real monthly temperature & rainfall averages from the dataset |
+| 8 | 📊 **Live Risk Board** | All 10 cities' current risk, auto-refreshing every 60 seconds |
+| 9 | 🏆 **Risk Leaderboard** | Cities ranked by model confidence with animated bars |
+| 10 | 🎯 **Risk Gauge** | Animated semicircular dial that sweeps to the risk score |
+| 11 | 🕘 **Prediction History** | Last 5 predictions saved in your browser |
+| 12 | 🔗 **Share & Export** | Copy a shareable prediction link + download results as CSV |
+
+**Plus:** Model Accuracy breakdown (real per-class F1 scores) and a **Real Data Proof** section showing unmodified CSV rows and source licence.
+
+---
 
 ## 🛠️ Tech Stack
+
 | Layer | Technology |
 |-------|-----------|
-| Frontend | HTML5 · CSS3 · JavaScript |
-| Backend | Python · FastAPI (Vercel serverless) |
-| Model | Random Forest (200 trees) |
-| Data | 10,960 real records — Open-Meteo (10 Indian cities, 2022–2024) |
+| **Frontend** | HTML5 · CSS3 · Vanilla JavaScript (no framework) |
+| **Backend** | Python · FastAPI (Vercel serverless functions) |
+| **ML Model** | Random Forest Classifier — 200 trees |
+| **Training** | scikit-learn · pandas · NumPy · joblib |
+| **Data** | 10,960 real records — Open-Meteo Historical Archive (CC BY 4.0) |
+| **Hosting** | Vercel — frontend + Python API in one project |
+| **Visualisation** | Hand-built SVG map, radar sweep, risk gauge, animated charts |
 
-## 📁 Structure
+---
+
+## 🏗️ Architecture
+
 ```
-index.html, style.css, app.js, config.js   ← Frontend
-api/index.py                                ← Python API (/api/*)
-api/models/                                 ← Trained model + scaler + encoders
-vercel.json                                 ← Vercel config
+┌─────────────────────────────────────────────────────────────┐
+│                    BROWSER (Frontend)                       │
+│  index.html · style.css · app.js · config.js                │
+│  Hero · Prediction · Gauge · Map · Board · Trends · Proof   │
+└──────────────────────────┬──────────────────────────────────┘
+                           │  fetch('/api/...')
+┌──────────────────────────▼──────────────────────────────────┐
+│              VERCEL Python Functions (/api)                 │
+│  predict · weather · cities · riskboard · trends · metrics  │
+│  sample · health · info · options                           │
+└──────────────────────────┬──────────────────────────────────┘
+                           │
+        ┌──────────────────┴──────────────────┐
+        ▼                                     ▼
+┌───────────────────┐              ┌────────────────────────┐
+│  Trained Model    │              │   Open-Meteo API       │
+│  model.joblib     │              │   (real weather data)  │
+│  scaler.joblib    │              │   live + historical    │
+│  encoders.joblib  │              └────────────────────────┘
+└───────────────────┘
 ```
 
-## ⚠️ Honest Note
-Risk labels are transparent threshold rules on observed weather — not validated real-world disruptions. No carbon-emission savings are claimed. Test accuracy: **99.95%** on held-out real data (measures learning the rules).
+**Why Python?** Streamlit was removed. The web interface is real HTML/CSS/JS — Streamlit's frontend was replaced by a hand-built UI. GitHub shows **HTML, CSS, JavaScript and Python** in the language bar.
 
-© 2026 Carbon Crunchers — AI/ML Internship Project
+---
+
+## 📊 Real Data & Honest Accuracy
+
+| Item | Detail |
+|------|--------|
+| **Source** | Open-Meteo Historical Archive API — [open-meteo.com](https://open-meteo.com/) |
+| **Licence** | CC BY 4.0 |
+| **Records** | 10,960 real daily observations |
+| **Coverage** | 10 Indian cities · 2022–2024 |
+| **Features** | Temperature, humidity, rainfall, CO₂, wind speed, season, region |
+| **Live data** | Current weather fetched from Open-Meteo forecast API with timestamp |
+| **Accuracy** | **99.95%** on 2,192 held-out real records |
+| **Per-class F1** | High 0.99 · Low 1.00 · Medium 0.999 |
+
+> ⚠️ **Honest note:** Risk labels are transparent threshold rules applied to **real observed weather** — not disaster records. The 99.95% measures how well the model reproduces those rules. No real-world disruption outcomes or carbon-emission savings are claimed. This is an internship prototype.
+
+---
+
+## 📁 Project Structure
+
+```
+ClimateShield-AI/
+├── index.html              # Frontend HTML
+├── style.css               # Signature gold/coral visual identity
+├── app.js                  # Frontend logic (all 12 features)
+├── config.js               # API base URL (/api on Vercel)
+├── vercel.json             # Vercel functions + rewrites
+├── api/
+│   ├── index.py            # FastAPI app
+│   ├── predict.py          # Risk prediction + explanation + what-if
+│   ├── weather.py          # Live Open-Meteo weather
+│   ├── riskboard.py        # All 10 cities at once
+│   ├── cities.py           # Map coordinates
+│   ├── trends.py           # Historical monthly averages
+│   ├── metrics.py          # Real accuracy metrics
+│   ├── sample.py           # Raw CSV rows as proof
+│   ├── health.py, info.py, options.py, shared.py
+│   ├── data/climate_risk_real.csv
+│   └── models/             # model.joblib, scaler.joblib, encoders.joblib
+└── README.md
+```
+
+---
+
+## 🚀 Run Locally
+
+```bash
+git clone https://github.com/mohit20678/climateshield-ai-app.git
+cd climateshield-ai-app
+
+pip install fastapi uvicorn numpy pandas scikit-learn joblib
+
+# Start the backend
+python -m uvicorn api.index:app --port 8000
+
+# Serve the frontend (separate terminal)
+python -m http.server 3000
+# Open http://localhost:3000 and set config.js to http://127.0.0.1:8000/api
+```
+
+---
+
+## 🚀 Deploy
+
+Deployed on **Vercel** — connect the GitHub repo and Vercel auto-detects `vercel.json`. Every `git push` updates the live site automatically.
+
+---
+
+## 🧰 Development Support
+
+Gemini and Claude were used strictly as **development-support tools** — brainstorming, concept clarification, debugging guidance and documentation refinement. The website was designed and built **manually by the team**. The deployed application uses no generative-AI service; all predictions come from the locally trained Random Forest model.
+
+---
+
+<div align="center">
+
+**© 2026 ClimateShield AI · Carbon Crunchers · AI/ML Internship Project**
+
+[![Live](https://img.shields.io/badge/Visit-Live%20Website-000000?style=for-the-badge&logo=vercel)](https://climateshield-ai-app.vercel.app/)
+
+</div>
