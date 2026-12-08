@@ -1,5 +1,9 @@
 <div align="center">
 
+<img src="assets_banner.gif" alt="ClimateShield AI - Live Climate Risk Intelligence" width="100%"/>
+
+<br>
+
 # 🌍 ClimateShield AI
 
 ### **AI-Powered Climate Risk Prediction & Supply Chain Early Warning System**
@@ -48,7 +52,22 @@ It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, win
 
 ---
 
-## ✨ 12 Working Features
+## 🛠️ 12 Working Features
+
+<div align="center">
+
+<table>
+<tr>
+<td align="center" width="25%"><img src="https://img.shields.io/badge/1-Live%20Weather-00d4aa?style=for-the-badge&logo=cloud&logoColor=white"/><br/><b>Real Open-Meteo weather</b><br/><sub>Fetched live for 10 Indian cities</sub></td>
+<td align="center" width="25%"><img src="https://img.shields.io/badge/2-India%20Map-00a896?style=for-the-badge&logo=map&logoColor=white"/><br/><b>Glowing neon map</b><br/><sub>Radar sweep + risk markers</sub></td>
+<td align="center" width="25%"><img src="https://img.shields.io/badge/3-Explainable%20AI-ff6b57?style=for-the-badge&logo=brain&logoColor=white"/><br/><b>Why this risk?</b><br/><sub>Plain-language reasoning</sub></td>
+<td align="center" width="25%"><img src="https://img.shields.io/badge/4-Risk%20Gauge-f5b942?style=for-the-badge&logo=speedometer&logoColor=black"/><br/><b>Animated gauge</b><br/><sub>Sweeps to risk score</sub></td>
+</tr>
+</table>
+
+</div>
+
+
 
 | # | Feature | What it does |
 |---|---------|--------------|
