@@ -143,20 +143,17 @@ async function loadMap() {
       const rk = mapRisk[c.name] ? mapRisk[c.name].risk : "low";
       const tmp = mapRisk[c.name] ? Math.round(mapRisk[c.name].temperature) : "";
       return `<g class="city-marker" data-city="${c.name}" style="cursor:pointer">
-        <circle class="pulse" cx="${c.x}" cy="${c.y}" r="2.5" fill="none" stroke-width=".35"/>
-        <circle class="marker ${rk}" cx="${c.x}" cy="${c.y}" r="1.9" filter="url(#glow)"/>
-        <text class="marker-label" x="${c.x+2.6}" y="${c.y-0.4}">${c.name}</text>
-        <text class="marker-temp" x="${c.x+2.6}" y="${c.y+1.6}">${tmp}°C · ${rk.toUpperCase()}</text>
+        <circle class="pulse" cx="${c.x}" cy="${c.y}" r="1.5" stroke="${rk === "low" ? "#4dff9e" : rk === "medium" ? "#ffc542" : "#ff4d6d"}"/>
+        <circle class="marker ${rk}" cx="${c.x}" cy="${c.y}" r="2.1"/>
+        <text class="marker-label" x="${c.x+2.8}" y="${c.y-0.5}">${c.name}</text>
+        <text class="marker-temp" x="${c.x+2.8}" y="${c.y+1.7}">${tmp}°C · ${rk.toUpperCase()}</text>
       </g>`;
     }).join("");
     g.querySelectorAll(".city-marker").forEach(el => el.addEventListener("click", () => selectCity(el.dataset.city)));
     if ($("scNote")) $("scNote").textContent = scenario === "stress"
       ? "STRESS TEST — real weather +12°C and 6× rainfall. This is a scenario, not a current observation."
       : "Showing real current conditions from Open-Meteo.";
-    ["low","medium","high"].forEach(c => {
-      document.querySelectorAll(`.marker.${c}`).forEach(m => m.setAttribute("stroke", c === "low" ? "#26d07c" : c === "medium" ? "#ffb020" : "#ff5470"));
-      document.querySelectorAll(`.pulse`).forEach(p => p.setAttribute("stroke", "#00e0b0"));
-    });
+    // marker colours are set by CSS classes; no extra attributes needed
   } catch(e) { $("mapInfo").textContent = "Map data unavailable."; }
 }
 

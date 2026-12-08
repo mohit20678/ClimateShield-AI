@@ -96,21 +96,25 @@ select{width:100%;padding:.65rem .8rem;margin-top:.4rem;background:#0b1420;color
 .map-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:1.5rem;max-width:920px;margin:0 auto}
 .map-panel{display:flex;align-items:center;justify-content:center;min-height:360px}
 .india{width:100%;max-width:420px;height:auto}
-/* Crisp, recognisable India map */
-.map-panel{position:relative;overflow:hidden}
-.india{width:100%;max-width:460px;height:auto;filter:none}
-.india .land{fill:url(#landGrad);stroke:#00e0b0;stroke-width:.55;filter:none}
-.india .state-line{fill:none;stroke:rgba(0,224,176,.35);stroke-width:.32;stroke-dasharray:1.2 .8}
-.india .map-grid line{stroke:rgba(0,224,176,.1);stroke-width:.22}
-.india .radar{animation:radarPulse 6s ease-in-out infinite;transform-origin:55px 48px}
-@keyframes radarPulse{0%,100%{opacity:.3;transform:scale(.85)}50%{opacity:.8;transform:scale(1.1)}}
-.marker{cursor:pointer;transition:.25s;stroke:#06121c;stroke-width:.55}
+/* Animated neon India map */
+.map-panel{position:relative;overflow:hidden;background:radial-gradient(circle at 50% 45%,rgba(0,224,176,.06),transparent 65%)}
+.india{width:100%;max-width:520px;height:auto;filter:drop-shadow(0 10px 14px rgba(0,0,0,.6))}
+.india .land{fill:url(#landGrad);stroke:#00e0b0;stroke-width:.55;stroke-linejoin:round;animation:landGlow 3.5s ease-in-out infinite}
+@keyframes landGlow{0%,100%{stroke-opacity:.8}50%{stroke-opacity:1;stroke-width:.75}}
+.india .state-line path{fill:none;stroke:rgba(0,224,176,.45);stroke-width:.3;stroke-dasharray:1.4 1;animation:dash 12s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-30}}
+.india .map-grid line{stroke:rgba(0,224,176,.1);stroke-width:.2}
+.radar-arcs circle{fill:none;stroke:rgba(0,224,176,.13);stroke-width:.25}
+.radar-arcs .sweep{fill:rgba(0,224,176,.07);stroke:rgba(0,224,176,.3);stroke-width:.3;transform-origin:50px 48px;animation:sweep 6s linear infinite}
+@keyframes sweep{to{transform:rotate(360deg)}}
+.marker{cursor:pointer;transition:.25s;stroke:#04121c;stroke-width:.5;filter:url(#glowDot)}
 .marker.low{fill:#4dff9e}.marker.medium{fill:#ffc542}.marker.high{fill:#ff4d6d}
-.marker:hover,.marker.active{fill:#fff;r:2.9;stroke:#fff;stroke-width:.4}
-.pulse{animation:ping 2.8s ease-out infinite;opacity:.75}
-@keyframes ping{0%{r:1.7;opacity:.7}100%{r:4.2;opacity:0}}
-.marker-label{font-size:2.3px;fill:#ffffff;font-weight:700;paint-order:stroke;stroke:#06121c;stroke-width:.55px;pointer-events:none}
-.marker-temp{font-size:1.9px;fill:#c7f9ec;paint-order:stroke;stroke:#06121c;stroke-width:.45px;pointer-events:none}
+.marker:hover,.marker.active{fill:#fff;r:3.1;stroke:#fff;stroke-width:.4}
+.pulse{fill:none;stroke-width:.4;animation:ping 2.6s ease-out infinite}
+.marker.low + .pulse{stroke:#4dff9e}
+@keyframes ping{0%{r:1.5;opacity:.9}100%{r:4.6;opacity:0}}
+.marker-label{font-size:2.4px;fill:#ffffff;font-weight:700;paint-order:stroke;stroke:#04121c;stroke-width:.6px;pointer-events:none}
+.marker-temp{font-size:2px;fill:#c7f9ec;paint-order:stroke;stroke:#04121c;stroke-width:.5px;pointer-events:none}
 .map-legend span{font-weight:600;color:#cbd5e1}
 .lg.low{background:#4dff9e;box-shadow:0 0 8px #4dff9e}
 .lg.med{background:#ffc542;box-shadow:0 0 8px #ffc542}
