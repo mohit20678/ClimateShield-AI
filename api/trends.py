@@ -15,7 +15,8 @@ def monthly(city=None):
     agg = defaultdict(lambda: {"t": [], "r": []})
     with open(CSV, newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
-            if city and row["city"] != city:
+            row_city = row.get("City") or row.get("city", "")
+            if city and row_city != city:
                 continue
             m = int(row["date"][5:7])
             agg[m]["t"].append(float(row["temperature"]))
