@@ -96,10 +96,21 @@ select{width:100%;padding:.65rem .8rem;margin-top:.4rem;background:#0b1420;color
 .map-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:1.5rem;max-width:920px;margin:0 auto}
 .map-panel{display:flex;align-items:center;justify-content:center;min-height:360px}
 .india{width:100%;max-width:420px;height:auto}
-.india .land{fill:rgba(0,224,176,.07);stroke:var(--teal);stroke-width:.7}
-.marker{fill:var(--teal);stroke:#04130f;stroke-width:.5;cursor:pointer;transition:.25s}
-.marker:hover,.marker.active{fill:#fff;r:2.4;filter:drop-shadow(0 0 4px var(--teal))}
-.marker-label{font-size:2.2px;fill:var(--muted);pointer-events:none}
+.india .land{fill:rgba(0,224,176,.07);stroke:var(--teal);stroke-width:.6;filter:drop-shadow(0 0 3px rgba(0,224,176,.35))}
+.india .map-grid line{stroke:rgba(0,224,176,.09);stroke-width:.25}
+.india .radar{animation:radarPulse 6s ease-in-out infinite;transform-origin:55px 50px}
+@keyframes radarPulse{0%,100%{opacity:.5;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}
+.marker{cursor:pointer;transition:.3s;stroke-width:.6}
+.marker.low{fill:#26d07c}.marker.medium{fill:#ffb020}.marker.high{fill:#ff5470}
+.marker:hover,.marker.active{fill:#fff;r:2.7;filter:drop-shadow(0 0 5px #fff)}
+.pulse{animation:ping 2.8s ease-out infinite;opacity:.7}
+@keyframes ping{0%{r:1.9;opacity:.8}100%{r:4.5;opacity:0}}
+.marker-label{font-size:2px;fill:#e6f7f3;font-weight:700;pointer-events:none}
+.marker-temp{font-size:1.7px;fill:var(--muted);pointer-events:none}
+.map-legend{display:flex;gap:1rem;justify-content:center;margin-top:.8rem;font-size:.72rem;color:var(--muted)}
+.map-legend span{display:flex;align-items:center;gap:.35rem}
+.lg{width:8px;height:8px;border-radius:50%;display:inline-block}
+.lg.low{background:#26d07c}.lg.med{background:#ffb020}.lg.high{background:#ff5470}
 .map-weather{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:1rem 0}
 .map-weather div{background:#0d1624;border:1px solid var(--line);border-radius:8px;padding:.6rem;font-size:.78rem;color:var(--muted)}
 .map-weather b{display:block;color:var(--teal);font-size:1rem;font-family:'Space Grotesk'}

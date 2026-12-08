@@ -116,9 +116,26 @@
       <div class="map-grid">
         <div class="panel map-panel">
           <svg viewBox="0 0 100 100" class="india" id="indiaMap" aria-label="Map of India">
-            <path class="land" d="M30,12 L50,8 L70,12 L82,20 L88,32 L92,40 L88,50 L80,60 L76,75 L68,88 L58,92 L50,84 L44,72 L38,60 L30,52 L24,42 L26,28 Z"/>
+            <defs>
+              <linearGradient id="landGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#0d3b38"/>
+                <stop offset="100%" stop-color="#0a1c2e"/>
+              </linearGradient>
+              <filter id="glow"><feGaussianBlur stdDeviation="1.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              <radialGradient id="radar"><stop offset="0%" stop-color="#00e0b0" stop-opacity=".25"/><stop offset="100%" stop-color="#00e0b0" stop-opacity="0"/></radialGradient>
+            </defs>
+            <g class="map-grid">
+              <line x1="0" y1="25" x2="100" y2="25"/><line x1="0" y1="50" x2="100" y2="50"/>
+              <line x1="0" y1="75" x2="100" y2="75"/><line x1="25" y1="0" x2="25" y2="100"/>
+              <line x1="50" y1="0" x2="50" y2="100"/><line x1="75" y1="0" x2="75" y2="100"/>
+            </g>
+            <path class="land" d="M30,12 L50,8 L70,12 L82,20 L88,32 L92,40 L88,50 L80,60 L76,75 L68,88 L58,92 L50,84 L44,72 L38,60 L30,52 L24,42 L26,28 Z" fill="url(#landGrad)"/>
+            <circle class="radar" cx="55" cy="50" r="30" fill="url(#radar)"/>
             <g id="markers"></g>
           </svg>
+          <div class="map-legend">
+            <span><i class="lg low"></i>Low</span><span><i class="lg med"></i>Medium</span><span><i class="lg high"></i>High</span>
+          </div>
         </div>
         <div class="panel city-panel">
           <h3 id="mapCityTitle">Select a city</h3>
