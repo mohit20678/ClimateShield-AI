@@ -93,11 +93,29 @@ class handler(BaseHandler):
             labels = list(encoders["target"].classes_)
             drivers = explain(d)
 
+            # Human-readable reason from the factors that drove the result
+            high = [f for f in drivers if f["status"] == "high"]
+            phrases = {
+                "temperature": lambda v: f"elevated temperature ({v}°C)",
+                "humidity": lambda v: f"high humidity ({v}%)",
+                "rainfall": lambda v: f"heavy rainfall ({v} mm)",
+                "wind_speed": lambda v: f"strong winds ({v} km/h)",
+                "season": lambda v: f"the {v} season",
+                "region": lambda v: f"a {v} region",
+            }
+            reasons = [phrases[f["feature"]](f["value"]) for f in high[:3]]
+            if reasons:
+                reason = f"{risk.capitalize()} risk is driven by " + ", ".join(reasons) + "."
+            else:
+                reason = f"{risk.capitalize()} risk reflects stable conditions across all seven indicators."
+
             result = {
                 "risk": risk,
                 "probabilities": {labels[i]: round(float(probs[i]), 4) for i in range(len(labels))},
                 "confidence": round(float(max(probs)), 4),
                 "explanation": drivers,
+                "reason": reason,
+                "risk_score": round(float(max(probs)) * 100),
                 "actions": actions(risk, drivers),
                 "alert": {
                     "active": risk == "high",

@@ -86,6 +86,18 @@ function showResult(d) {
   rk.className = "risk " + c;
   $("conf").textContent = Math.round(d.confidence * 100) + "%";
 
+  // Animated gauge sweep
+  const score = d.risk_score != null ? d.risk_score : Math.round(d.confidence * 100);
+  const gf = $("gaugeFill"), gn = $("gaugeNum");
+  gf.className.baseVal = "gauge-fill " + c;
+  requestAnimationFrame(() => { gf.style.strokeDashoffset = String(251 - (251 * score / 100)); });
+  let n = 0; const target = score;
+  const tick = () => { n += Math.max(1, Math.ceil(target / 35)); if (n >= target) { gn.textContent = target; } else { gn.textContent = n; requestAnimationFrame(tick); } };
+  gn.textContent = "0"; requestAnimationFrame(tick);
+
+  // Why-this-risk sentence
+  $("reasonText").textContent = d.reason || "Based on the model's analysis of all seven indicators.";
+
   const colors = {low:"#3ddc97", medium:"#f5b942", high:"#ff5a6e"};
   const order = ["low","medium","high"];
   $("bars").innerHTML = order.map(k => `
@@ -256,6 +268,16 @@ async function loadBoard() {
         <span class="badge-risk ${c.risk}">${c.risk}</span>
         <div class="wx">${Math.round(c.confidence*100)}% confidence</div>
       </div>`).join("");
+    // Animated leaderboard (highest confidence first)
+    $("leaderboard").innerHTML = d.cities.map((c, i) => `
+      <div class="leader-row">
+        <span class="leader-rank">${String(i+1).padStart(2,'0')}</span>
+        <span class="leader-name">${c.city}</span>
+        <div class="leader-bar"><i class="${c.risk}" data-w="${Math.round(c.confidence*100)}"></i></div>
+        <span class="leader-val">${Math.round(c.confidence*100)}</span>
+      </div>`).join("");
+    requestAnimationFrame(() => document.querySelectorAll("#leaderboard .leader-bar i").forEach(el =>
+      el.style.width = el.dataset.w + "%"));
     $("boardGrid").querySelectorAll(".board-card").forEach(el =>
       el.addEventListener("click", () => { selectCity(el.dataset.city);
         document.getElementById("predict").scrollIntoView({behavior:"smooth"}); }));

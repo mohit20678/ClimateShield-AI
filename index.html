@@ -70,8 +70,19 @@
         <div class="panel result" id="result">
           <div class="idle" id="idle"><div class="pulse">◎</div><p>Ready. Fetch live weather or run the model.</p><small>Random Forest · 10,960 real records</small></div>
           <div class="out" id="out" hidden>
+            <!-- Animated risk gauge -->
+            <div class="gauge-wrap">
+              <svg viewBox="0 0 200 110" class="gauge" aria-label="Risk gauge">
+                <path class="gauge-bg" d="M20,100 A80,80 0 0,1 180,100" fill="none" stroke-width="14"/>
+                <path class="gauge-fill" id="gaugeFill" d="M20,100 A80,80 0 0,1 180,100" fill="none" stroke-width="14" stroke-dasharray="251" stroke-dashoffset="251"/>
+                <text class="gauge-num" id="gaugeNum" x="100" y="88" text-anchor="middle">0</text>
+                <text class="gauge-lbl" x="100" y="104" text-anchor="middle">RISK SCORE</text>
+              </svg>
+            </div>
             <div class="risk" id="risk">—</div>
             <div class="confidence"><span id="conf">0%</span> confidence</div>
+            <!-- Why this risk -->
+            <div class="reason-card" id="reasonCard"><span class="eyebrow">Why this risk?</span><p id="reasonText">—</p></div>
             <div class="bars" id="bars"></div>
             <div class="advice" id="advice"></div>
           </div>
@@ -174,6 +185,11 @@
       <p class="sub">All 10 cities · real weather right now · auto-refreshes every 60s.</p>
       <div class="board-head"><span id="boardTime" class="muted"></span><button class="btn ghost small" id="boardRefresh">↻ Refresh now</button></div>
       <div class="panel board-panel"><div id="boardGrid" class="board-grid"><p class="muted">Loading live risk for all cities…</p></div></div>
+      <!-- Animated risk leaderboard -->
+      <div class="panel leaderboard">
+        <h3>📊 Risk Leaderboard <small>ranked by model confidence</small></h3>
+        <div id="leaderboard" class="leader-list"></div>
+      </div>
     </section>
 
     <!-- TRENDS -->
