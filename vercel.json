@@ -15,6 +15,7 @@
     { "source": "/api/trends", "destination": "/api/trends.py" },
     { "source": "/api/riskboard", "destination": "/api/riskboard.py" },
     { "source": "/api/metrics", "destination": "/api/metrics.py" },
-    { "source": "/api/sample", "destination": "/api/sample.py" }
+    { "source": "/api/sample", "destination": "/api/sample.py" },
+    { "source": "/api/ping", "destination": "/api/ping.py" }
   ]
 }
