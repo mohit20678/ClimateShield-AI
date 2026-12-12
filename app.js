@@ -296,6 +296,109 @@ async function loadAccuracy() {
   } catch(e) { $("accBig").textContent = "—"; $("accDetail").textContent = "Metrics unavailable."; }
 }
 
+/* Professional PDF report export */
+function exportPDF() {
+  if (typeof jspdf === "undefined" || !jspdf.jsPDF) {
+    $("shareMsg").textContent = "PDF library still loading — please try again in a second.";
+    return;
+  }
+  const { jsPDF } = jspdf;
+  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const W = 595, H = 842;
+  const v = currentInputs();
+  const risk = $("risk").textContent || "—";
+  const score = $("gaugeNum").textContent || "—";
+  const reason = $("reasonText").textContent || "";
+  const color = {"low":"#1E9E63","medium":"#B9842B","high":"#C23B4E"}[riskClass(document.getElementById("risk").className.replace("risk ",""))] || "#B9842B";
+
+  // Dark header band
+  doc.setFillColor(12,15,20); doc.rect(0,0,W,140,"F");
+  doc.setFillColor(245,185,66); doc.rect(0,0,6,140,"F");
+  doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(245,185,66);
+  doc.text("FIELD INTELLIGENCE  /  CLIMATE RISK REPORT", 30, 40);
+  doc.setFontSize(23); doc.setTextColor(245,241,232);
+  doc.text("ClimateShield AI", 30, 78);
+  doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(154,166,178);
+  doc.text("AI-Powered Climate Risk Prediction & Supply Chain Early Warning", 30, 100);
+  doc.text("Carbon Crunchers  |  Mohit Yogesh Hedau & Pranavi Udatha  |  " + new Date().toLocaleString(), 30, 118);
+
+  // Risk block
+  doc.setFillColor(248,241,228); doc.rect(30,160,W-60,110,"F");
+  doc.setFont("helvetica","bold"); doc.setFontSize(10); doc.setTextColor(185,132,43);
+  doc.text("PREDICTED RISK", 46, 185);
+  doc.setFontSize(28); doc.setTextColor(12,15,20);
+  doc.text(risk, 46, 220);
+  doc.setFontSize(10); doc.setTextColor(100,110,120);
+  doc.text("Risk score: " + score + "/100    Confidence: " + $("conf").textContent, 46, 245);
+  // risk badge
+  doc.setFillColor(color === "#C23B4E" ? 194 : color === "#1E9E63" ? 30 : 185,
+                   color === "#C23B4E" ? 59  : color === "#1E9E63" ? 158 : 132,
+                   color === "#C23B4E" ? 78  : color === "#1E9E63" ? 99  : 43, "F");
+  doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(10);
+  doc.text("  " + risk.toUpperCase() + "  ", 46, 262);
+
+  // Inputs table
+  let y = 300;
+  doc.setTextColor(12,15,20); doc.setFont("helvetica","bold"); doc.setFontSize(12);
+  doc.text("Input Parameters (real / user values)", 30, y);
+  y += 16;
+  doc.setDrawColor(220,225,230); doc.setFillColor(246,248,250);
+  doc.rect(30,y-12,W-60,22,"FD");
+  doc.setFontSize(9); doc.setFont("helvetica","bold");
+  doc.text("PARAMETER", 42, y+2); doc.text("VALUE", 310, y+2);
+  y += 24;
+  const params = [
+    ["City", v.city], ["Temperature", v.temperature + " °C"], ["Humidity", v.humidity + " %"],
+    ["Rainfall", v.rainfall + " mm"], ["Wind speed", v.wind_speed + " km/h"],
+    ["CO2 level", v.co2_level + " ppm"], ["Season", v.season], ["Region", v.region],
+  ];
+  doc.setFont("helvetica","normal"); doc.setFontSize(9);
+  params.forEach((p,i) => {
+    if (i%2===0) { doc.setFillColor(250,251,252); doc.rect(30,y-11,W-60,20,"F"); }
+    doc.setTextColor(70,85,100); doc.text(p[0], 42, y+3);
+    doc.setTextColor(12,15,20); doc.setFont("helvetica","bold"); doc.text(String(p[1]), 310, y+3);
+    doc.setFont("helvetica","normal"); y += 20;
+  });
+
+  // Why this risk
+  y += 12; doc.setFont("helvetica","bold"); doc.setFontSize(12); doc.setTextColor(12,15,20);
+  doc.text("Why this risk?", 30, y); y += 18;
+  doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setTextColor(70,85,100);
+  const lines = doc.splitTextToSize(reason, W-80);
+  doc.text(lines, 42, y); y += lines.length*13 + 10;
+
+  // Actions
+  doc.setFont("helvetica","bold"); doc.setFontSize(12); doc.setTextColor(12,15,20);
+  doc.text("Recommended supply-chain actions", 30, y); y += 18;
+  doc.setFont("helvetica","normal"); doc.setFontSize(9);
+  [...document.querySelectorAll("#actionGrid>div")].forEach((el,i) => {
+    doc.setTextColor(185,132,43); doc.text(String(i+1).padStart(2,"0"), 42, y);
+    doc.setTextColor(70,85,100); doc.text(doc.splitTextToSize(el.innerText.trim(), W-110), 70, y);
+    y += 16;
+  });
+
+  // What-if scenarios
+  y += 10; doc.setFont("helvetica","bold"); doc.setFontSize(12); doc.setTextColor(12,15,20);
+  doc.text("What-if scenarios (temperature)", 30, y); y += 18;
+  doc.setFontSize(9); doc.setFont("helvetica","normal");
+  [...document.querySelectorAll("#scenarioGrid>div")].forEach(el => {
+    doc.setTextColor(70,85,100); doc.text(doc.splitTextToSize(el.innerText.replace(/\n/g," — "), W-80), 42, y);
+    y += 15;
+  });
+
+  // Footer / honesty
+  doc.setDrawColor(230,230,230); doc.line(30, H-70, W-30, H-70);
+  doc.setFont("helvetica","normal"); doc.setFontSize(7.5); doc.setTextColor(120,130,140);
+  doc.text("Data: 18,270 real records — Open-Meteo (CC BY 4.0) + Kaggle Indian Climate Dataset (CC BY 4.0).", 30, H-55);
+  doc.text("Risk labels are transparent threshold rules on observed weather. No real-world disruption outcomes or carbon savings are claimed.", 30, H-43);
+  doc.setFont("helvetica","bold"); doc.setTextColor(185,132,43);
+  doc.text("climateshield-ai-app.vercel.app", 30, H-28);
+  doc.text("github.com/mohit20678/ClimateShield-AI", W-30, H-28, {align:"right"});
+
+  doc.save("ClimateShield_AI_Risk_Report.pdf");
+  $("shareMsg").textContent = "✓ Professional PDF report downloaded.";
+}
+
 /* Proof of real data */
 async function loadProof() {
   try {
@@ -349,6 +452,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("trendCity").addEventListener("change", loadTrends);
   $("shareBtn").addEventListener("click", shareLink);
   $("exportBtn").addEventListener("click", exportCSV);
+  $("pdfBtn").addEventListener("click", exportPDF);
   $("boardRefresh").addEventListener("click", loadBoard);
   $("scCurrent").addEventListener("click", () => {
     scenario = "current";
