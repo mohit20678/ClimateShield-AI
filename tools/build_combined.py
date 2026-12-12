@@ -7,9 +7,11 @@ import os
 import pandas as pd
 
 BASE = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.path.join(os.path.dirname(BASE), "api", "data")
+MODELS_DIR = os.path.join(os.path.dirname(BASE), "api", "models")
 OM = os.path.join(BASE, "data", "climate_risk_real.csv")
 KG = os.path.join(BASE, "data", "kaggle_indian_climate.csv")
-OUT = os.path.join(BASE, "data", "climate_risk_combined.csv")
+OUT = os.path.join(DATA_DIR, "climate_risk_combined.csv")
 
 REGION = {
     "Delhi":"temperate","Mumbai":"tropical","Chennai":"tropical","Kolkata":"tropical",

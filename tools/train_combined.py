@@ -9,8 +9,10 @@ from sklearn.preprocessing import LabelEncoder, StandardScaler
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(BASE, "data", "climate_risk_combined.csv")
-MODELS = os.path.join(BASE, "models")
+DATA_DIR = os.path.join(os.path.dirname(BASE), "api", "data")
+MODELS_DIR = os.path.join(os.path.dirname(BASE), "api", "models")
+DATA = os.path.join(DATA_DIR, "climate_risk_combined.csv")
+MODELS = os.path.join(os.path.dirname(BASE), "api", "models")
 
 FEATURES = ["temperature","humidity","rainfall","co2_level","wind_speed",
             "season_encoded","region_encoded"]
