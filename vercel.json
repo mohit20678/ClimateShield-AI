@@ -1,10 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "functions": {
-    "api/**/*.py": {
-      "maxDuration": 30
-    }
-  },
   "rewrites": [
     { "source": "/api/predict", "destination": "/api/predict.py" },
     { "source": "/api/health", "destination": "/api/health.py" },
@@ -15,7 +10,6 @@
     { "source": "/api/trends", "destination": "/api/trends.py" },
     { "source": "/api/riskboard", "destination": "/api/riskboard.py" },
     { "source": "/api/metrics", "destination": "/api/metrics.py" },
-    { "source": "/api/sample", "destination": "/api/sample.py" },
-    { "source": "/api/ping", "destination": "/api/ping.py" }
+    { "source": "/api/sample", "destination": "/api/sample.py" }
   ]
 }
