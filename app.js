@@ -86,8 +86,11 @@ function showResult(d) {
   rk.className = "risk " + c;
   $("conf").textContent = Math.round(d.confidence * 100) + "%";
 
-  // Animated gauge sweep
-  const score = d.risk_score != null ? d.risk_score : Math.round(d.confidence * 100);
+  // Animated gauge sweep (0-100 risk severity derived from risk class/probabilities, separate from confidence)
+  const probs = d.probabilities || {};
+  const score = (probs.low != null && probs.medium != null && probs.high != null)
+    ? Math.round(probs.low * 10 + probs.medium * 50 + probs.high * 90)
+    : ({ low: 10, medium: 50, high: 90 }[c] || 10);
   const gf = $("gaugeFill"), gn = $("gaugeNum");
   gf.className.baseVal = "gauge-fill " + c;
   requestAnimationFrame(() => { gf.style.strokeDashoffset = String(251 - (251 * score / 100)); });
@@ -292,7 +295,7 @@ async function loadAccuracy() {
     $("accBig").textContent = (d.accuracy*100).toFixed(2) + "%";
     $("accDetail").textContent = `Measured on ${d.test_records} held-out real records.`;
     $("accClasses").innerHTML = d.per_class.map(c => `
-      <div class="acc-row"><span>${c.class}</span><div class="track"><div class="fill" style="width:${c.f1*100}%;background:var(--teal)"></div></div><span>F1 ${(c.f1*100).toFixed(1)}%</span></div>`).join("");
+      <div class="acc-row"><span>${c.class}</span><div class="track"><div class="fill" style="width:${c.f1*100}%;background:var(--gold)"></div></div><span>F1 ${(c.f1*100).toFixed(1)}%</span></div>`).join("");
   } catch(e) { $("accBig").textContent = "—"; $("accDetail").textContent = "Metrics unavailable."; }
 }
 

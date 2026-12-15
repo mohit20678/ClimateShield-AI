@@ -38,20 +38,21 @@ def predict_one(values):
     return pred, probs
 
 
-def explain(values):
+def explain(values, risk="low"):
     """Feature 3: Explainable AI - which inputs drove the result."""
+    elevated = risk in ("medium", "high")
     out = []
     for key in ["temperature", "humidity", "rainfall", "wind_speed", "co2_level"]:
         v = values[key]
         lo, hi = RANGES[key]
-        status = "high" if v > hi else ("low" if v < lo else "normal")
+        status = "high" if (elevated and v > hi) else ("low" if v < lo else "normal")
         out.append({"feature": key, "value": v, "status": status,
                     "importance": IMPORTANCE[key]})
     out.append({"feature": "season", "value": values["season"],
-                "status": "high" if values["season"] == "summer" else "normal",
+                "status": "high" if (elevated and values["season"] == "summer") else "normal",
                 "importance": IMPORTANCE["season"]})
     out.append({"feature": "region", "value": values["region"],
-                "status": "high" if values["region"] == "tropical" else "normal",
+                "status": "high" if (elevated and values["region"] == "tropical") else "normal",
                 "importance": IMPORTANCE["region"]})
     out.sort(key=lambda d: -d["importance"])
     return out
@@ -91,7 +92,7 @@ class handler(BaseHandler):
             pred, probs = predict_one(d)
             risk = risk_label(pred)
             labels = list(encoders["target"].classes_)
-            drivers = explain(d)
+            drivers = explain(d, risk)
 
             # Human-readable reason from the factors that drove the result
             high = [f for f in drivers if f["status"] == "high"]
