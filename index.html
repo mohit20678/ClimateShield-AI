@@ -33,10 +33,10 @@
       <h1>Climate risk,<br><em>before</em> the disruption.</h1>
       <p class="lead">Real weather → real prediction. Know if your supply chain is at Low, Medium or High risk — instantly.</p>
       <div class="hero-stats">
-        <div><b data-count="18270">0</b><span>real observations</span></div>
-        <div><b data-count="10">0</b><span>Indian cities</span></div>
-        <div><b data-count="200">0</b><span>decision trees</span></div>
-        <div><b data-count="100" data-dec="0">0</b><span>% rule fidelity</span></div>
+        <div><b data-count="18270">18,270</b><span>real observations</span></div>
+        <div><b data-count="10">10</b><span>Indian cities</span></div>
+        <div><b data-count="200">200</b><span>decision trees</span></div>
+        <div><b data-count="100" data-dec="0">100</b><span>% rule fidelity</span></div>
       </div>
       <div class="hero-actions"><a href="#predict" class="btn primary">Run prediction</a><a href="#map" class="btn ghost">Explore map</a></div>
     </section>
@@ -44,24 +44,29 @@
     <!-- PREDICT + ALERT -->
     <section class="wrap section" id="predict">
       <h2>Live Prediction</h2>
-      <p class="sub">Fetch real weather for a city, or adjust the inputs yourself.</p>
+      <p class="sub">Live weather and risk load automatically. Manual values are only for What-If / Stress Simulation.</p>
       <div id="alertBox" class="alert hidden"></div>
       <div class="predict-grid">
         <form class="panel" id="form">
           <label class="city-label">🌆 City (live weather)
             <select id="city"><option>Delhi</option><option>Mumbai</option><option>Chennai</option><option>Kolkata</option><option>Hyderabad</option><option>Bengaluru</option><option>Pune</option><option>Ahmedabad</option><option>Jaipur</option><option>Lucknow</option></select>
           </label>
-          <button type="button" class="btn fetch" id="fetchBtn">⚡ Fetch live weather</button>
+          <button type="button" class="btn fetch" id="fetchBtn">⚡ Refresh live weather</button>
           <small id="fetchStatus" class="muted"></small>
+          <div id="staleWarn" class="stale-warn" hidden></div>
           <div class="divider"></div>
+          <div class="sim-zone">
+          <small class="sim-label">WHAT-IF / STRESS SIMULATION — optional. Leave as fetched for live prediction.</small>
           <label>Temperature <b id="v-temp">32</b>°C<input type="range" id="temp" min="-5" max="50" step="0.5" value="32"></label>
           <label>Humidity <b id="v-hum">65</b>%<input type="range" id="hum" min="10" max="100" step="1" value="65"></label>
           <label>Rainfall <b id="v-rain">40</b> mm<input type="range" id="rain" min="0" max="300" step="1" value="40"></label>
           <label>Wind speed <b id="v-wind">18</b> km/h<input type="range" id="wind" min="0" max="100" step="1" value="18"></label>
-          <label>CO₂ level <b id="v-co2">421</b> ppm<input type="range" id="co2" min="400" max="450" step="0.5" value="421"></label>
+          <label>CO₂ level <b id="v-co2">424.61</b> ppm <small class="muted">(fixed annual mean, NOAA 2024 — not a live city input)</small>
+            <input type="range" id="co2" min="400" max="450" step="0.01" value="424.61" disabled></label>
           <div class="two">
             <label>Season<select id="season"><option>spring</option><option selected>summer</option><option>fall</option><option>winter</option></select></label>
             <label>Region<select id="region"><option>tropical</option><option selected>temperate</option><option>arid</option></select></label>
+          </div>
           </div>
           <button class="btn primary full" type="submit" id="run">Analyze →</button>
           <small id="err" class="err"></small>
@@ -87,6 +92,13 @@
             <div class="advice" id="advice"></div>
           </div>
         </div>
+      </div>
+
+      <!-- Future forecast: Open-Meteo hourly + 7 day, rule-based risk -->
+      <div class="panel forecast" id="forecastBox" hidden>
+        <h3>🔮 FUTURE FORECAST <small>Open-Meteo hourly + 7-day · rule-based risk, not disaster prediction</small></h3>
+        <div class="forecast-grid" id="forecastGrid"></div>
+        <p class="muted" id="forecastNote"></p>
       </div>
 
       <!-- Supply chain actions -->

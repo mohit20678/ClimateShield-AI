@@ -27,6 +27,22 @@ def season_for_month(m):
     return SEASON.get(int(m), "summer")
 
 
+def risk_from_weather(temp, rain, wind, hum):
+    """Documented threshold rule; identical to tools/build_combined.py.
+
+    Forecasts use the same rule that produced the training labels, so the
+    future timeline is rule-based risk, not a claim about real disasters.
+    """
+    score = 0
+    if rain > 100 or temp > 42 or wind > 45:
+        score += 2
+    elif rain > 30 or temp > 37 or wind > 25:
+        score += 1
+    if hum > 85:
+        score += 1
+    return "high" if score >= 2 else ("medium" if score == 1 else "low")
+
+
 def reply(self, code, obj):
     self.send_response(code)
     self.send_header("Content-Type", "application/json")

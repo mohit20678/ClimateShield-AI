@@ -208,6 +208,21 @@ select{width:100%;padding:.65rem .8rem;margin-top:.4rem;background:var(--ink2);c
 .sample-rows .row:last-child{border-bottom:0}
 .sample-rows .row span{color:var(--muted)}
 
+/* Automation, simulation labelling and future forecast */
+.sim-zone{border:1px dashed var(--gold);padding:.7rem;margin:.4rem 0}
+.sim-label{display:block;color:var(--gold);letter-spacing:.1em;font-size:.66rem;font-weight:700;margin-bottom:.5rem}
+.stale-warn{margin:.5rem 0;padding:.55rem .7rem;border-left:3px solid var(--coral);background:rgba(255,107,87,.1);color:#ffd9d3;font-size:.8rem}
+.map-weather .src,.src{color:var(--muted);font-size:.7rem;margin-top:.4rem;grid-column:1/-1}
+.forecast{margin:1.2rem 0}
+.forecast h3 small{display:block;color:var(--muted);font-size:.72rem;font-weight:400;margin-top:.3rem}
+.forecast h4{color:var(--gold);font-size:.72rem;letter-spacing:.14em;margin:1rem 0 .5rem}
+.forecast-grid{display:grid;gap:.6rem}
+.forecast-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.5rem}
+.forecast-item{background:var(--ink2);border:1px solid var(--line);border-top:2px solid var(--gold);padding:.6rem;display:grid;gap:.18rem;font-size:.76rem}
+.forecast-item b{color:var(--gold);font-family:'Space Grotesk',sans-serif}
+.forecast-item span{color:var(--muted)}
+.forecast-item .badge-risk{justify-self:start;font-size:.66rem}
+
 .cta{text-align:center;padding:4rem 0 2rem}
 .cta p{color:var(--muted);margin:.8rem 0 1.4rem}
 footer{padding:2rem 0;text-align:center;color:#6f7b88;font-size:.8rem;border-top:1px solid var(--line)}

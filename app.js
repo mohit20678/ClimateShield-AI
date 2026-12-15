@@ -42,9 +42,17 @@ async function fetchWeather() {
       const el = $(a); el.dispatchEvent(new Event("input", {bubbles:true}));
     });
     $("fetchStatus").textContent = `✓ Live from ${d.source} · ${d.observed_at}`;
+    if ($("staleWarn")) $("staleWarn").hidden = true;
     showMapWeather(city, d);
+    renderForecast(city, d);
+    return d;
   } catch (e) {
     $("fetchStatus").textContent = "Live weather unavailable: " + e.message;
+    if ($("staleWarn")) {
+      $("staleWarn").hidden = false;
+      $("staleWarn").textContent = "STALE DATA — live weather unavailable. Do not treat the displayed values as current.";
+    }
+    return null;
   } finally { $("fetchBtn").disabled = false; }
 }
 
@@ -53,9 +61,34 @@ function showMapWeather(city, d) {
   if (!box) return;
   box.innerHTML = `
     <div>Temp<b>${d.temperature}°C</b></div><div>Humidity<b>${d.humidity}%</b></div>
-    <div>Rain<b>${d.rainfall}mm</b></div><div>Wind<b>${d.wind_speed}km/h</b></div>`;
+    <div>Rain<b>${d.rainfall}mm</b></div><div>Wind<b>${d.wind_speed}km/h</b></div>
+    <div class="src">${d.source} · observed ${d.observed_at}</div>`;
   if ($("mapCityTitle")) $("mapCityTitle").textContent = city;
   if ($("mapInfo")) $("mapInfo").textContent = `Observed ${d.observed_at} · ${d.source}`;
+}
+
+/* Future weather: rule-based risk from Open-Meteo forecast variables.
+   This is a forecast signal, not a claim about measured disaster outcomes. */
+function renderForecast(city, d) {
+  const box = $("forecastBox");
+  if (!box) return;
+  const hours = d.hourly_forecast || [], days = d.daily_forecast || [];
+  if (!hours.length && !days.length) { box.hidden = true; return; }
+  box.hidden = false;
+  const cell = r => `<div class="forecast-item ${riskClass(r.risk)}">
+    <b>${r.label}</b><span>${r.time.slice(5)}</span>
+    <span>${r.temperature}°C · ${r.rainfall}mm</span>
+    <span class="badge-risk ${riskClass(r.risk)}">${r.risk}</span></div>`;
+  $("forecastGrid").innerHTML =
+    `<h4>HOURLY · ${city}</h4><div class="forecast-row">${hours.map(cell).join("")}</div>` +
+    `<h4>NEXT 7 DAYS · ${city}</h4><div class="forecast-row">${days.map(cell).join("")}</div>`;
+  $("forecastNote").textContent =
+    `Source: Open-Meteo forecast · loaded ${new Date().toLocaleTimeString()} · risk from the documented threshold rule on forecast weather. Historical 2022–2025 data is used for training only.`;
+}
+
+async function autoLoad() {
+  const d = await fetchWeather();
+  if (d) await runPrediction();
 }
 
 /* Features 3,4,5,6: prediction + explainability + actions + what-if + alert */
@@ -182,19 +215,30 @@ async function selectCity(city) {
     const r = await fetch(`${API}/weather?city=${encodeURIComponent(city)}`), d = await r.json();
     if (!r.ok) throw new Error(d.error);
     $("mapInfo").textContent = `Observed ${d.observed_at} · ${d.source}`;
+    if ($("staleWarn")) $("staleWarn").hidden = true;
     $("mapWeather").innerHTML = `
       <div>Temp<b>${d.temperature}°C</b></div><div>Humidity<b>${d.humidity}%</b></div>
-      <div>Rain<b>${d.rainfall}mm</b></div><div>Wind<b>${d.wind_speed}km/h</b></div>`;
+      <div>Rain<b>${d.rainfall}mm</b></div><div>Wind<b>${d.wind_speed}km/h</b></div>
+      <div class="src">${d.source} · observed ${d.observed_at}</div>`;
+    renderForecast(city, d);
     $("city").value = city;
-    $("mapPredict").onclick = () => {
+    const fill = () => {
       $("temp").value=d.temperature; $("hum").value=d.humidity; $("rain").value=d.rainfall;
-      $("wind").value=d.wind_speed; $("season").value=d.season; $("region").value=d.region;
+      $("wind").value=d.wind_speed; $("co2").value=d.co2_level;
+      $("season").value=d.season; $("region").value=d.region;
       ["temp|v-temp","hum|v-hum","rain|v-rain","wind|v-wind","co2|v-co2"].forEach(s=>{
         const [a,b]=s.split("|"); $(a).dispatchEvent(new Event("input",{bubbles:true}));});
-      document.getElementById("predict").scrollIntoView({behavior:"smooth"});
-      runPrediction();
     };
-  } catch(e) { $("mapInfo").textContent = "Live weather unavailable for this city."; }
+    fill();
+    runPrediction();
+    $("mapPredict").onclick = () => { fill(); runPrediction(); };
+  } catch(e) {
+    $("mapInfo").textContent = "Live weather unavailable for this city.";
+    if ($("staleWarn")) {
+      $("staleWarn").hidden = false;
+      $("staleWarn").textContent = "STALE DATA — live weather unavailable for this city.";
+    }
+  }
 }
 
 /* Feature 9: shareable link + history + export */
@@ -245,9 +289,11 @@ function exportCSV() {
 function applyUrlParams() {
   const p = new URLSearchParams(location.search);
   if (!p.has("temperature")) return;
-  ["temperature","humidity","rainfall","co2_level","wind_speed"].forEach(k => {
+  ["temperature","humidity","rainfall","wind_speed"].forEach(k => {
     if (p.has(k)) { const el = $(k); if (el) el.value = p.get(k); }
   });
+  // CO2 is a fixed annual mean; shared links never override it.
+  if ($("co2")) $("co2").value = "424.61";
   ["season","region","city"].forEach(k => {
     if (p.has(k)) { const el = $(k); if (el) el.value = p.get(k); }
   });
@@ -270,6 +316,7 @@ async function loadBoard() {
         <div class="wx">${c.temperature}°C · ${c.humidity}% · ${c.rainfall}mm</div>
         <span class="badge-risk ${c.risk}">${c.risk}</span>
         <div class="wx">${Math.round(c.confidence*100)}% confidence</div>
+        <div class="wx">${c.source || "Open-Meteo live"} · ${c.observed_at || ""}</div>
       </div>`).join("");
     // Animated leaderboard (highest confidence first)
     $("leaderboard").innerHTML = d.cities.map((c, i) => `
@@ -373,6 +420,9 @@ document.addEventListener("DOMContentLoaded", () => {
     $("scStress").classList.add("active"); $("scCurrent").classList.remove("active");
     loadMap(); loadBoard();
   });
-  animateCounters(); loadMap(); loadTrends(); loadBoard(); loadAccuracy(); loadProof(); renderHistory(); applyUrlParams();
+  animateCounters(); loadMap(); loadTrends(); loadBoard(); loadAccuracy(); loadProof(); renderHistory();
+  // Default path is automatic: real weather + prediction, no typing. Shared links keep their exact inputs.
+  if (new URLSearchParams(location.search).has("temperature")) applyUrlParams();
+  else autoLoad();
   setInterval(loadBoard, 60000);
 });

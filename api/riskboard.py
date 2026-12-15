@@ -61,6 +61,7 @@ def assess(name, stress=False):
         "season": w["season"], "observed_at": w["observed_at"],
         "risk": LABELS[p], "confidence": round(float(max(probs)), 4),
         "scenario": "stress" if stress else "current",
+        "source": "Open-Meteo live weather" + (" + stress scenario" if stress else ""),
     }
 
 

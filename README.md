@@ -96,7 +96,7 @@ It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, win
 | **Backend** | Python · FastAPI (Vercel serverless functions) |
 | **ML Model** | Random Forest Classifier — 200 trees |
 | **Training** | scikit-learn · pandas · NumPy · joblib |
-| **Data** | 10,960 real records — Open-Meteo Historical Archive (CC BY 4.0) |
+| **Data** | 18,270 real records — Open-Meteo (10,960) + Kaggle Indian Climate Dataset (7,310), both CC BY 4.0 |
 | **Hosting** | Vercel — frontend + Python API in one project |
 | **Visualisation** | Hand-built SVG map, radar sweep, risk gauge, animated charts |
 
@@ -135,16 +135,16 @@ It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, win
 
 | Item | Detail |
 |------|--------|
-| **Source** | Open-Meteo Historical Archive API — [open-meteo.com](https://open-meteo.com/) |
-| **Licence** | CC BY 4.0 |
-| **Records** | 10,960 real daily observations |
-| **Coverage** | 10 Indian cities · 2022–2024 |
+| **Source** | Open-Meteo Historical Archive API + Kaggle Indian Climate Dataset (2024–2025) |
+| **Licence** | CC BY 4.0 for both sources |
+| **Records** | 18,270 real daily observations (10,960 Open-Meteo + 7,310 Kaggle) |
+| **Coverage** | 10 Indian cities · 2022–2025 |
 | **Features** | Temperature, humidity, rainfall, CO₂, wind speed, season, region |
-| **Live data** | Current weather fetched from Open-Meteo forecast API with timestamp |
-| **Accuracy** | **99.95%** on 2,192 held-out real records |
-| **Per-class F1** | High 0.99 · Low 1.00 · Medium 0.999 |
+| **Live data** | Current weather + hourly and 7-day forecast from Open-Meteo, with source and timestamp |
+| **Rule fidelity** | **100%** on 3,654 held-out real records |
+| **Per-class F1** | High 1.00 · Low 1.00 · Medium 1.00 |
 
-> ⚠️ **Honest note:** Risk labels are transparent threshold rules applied to **real observed weather** — not disaster records. The 99.95% measures how well the model reproduces those rules. No real-world disruption outcomes or carbon-emission savings are claimed. This is an internship prototype.
+> ⚠️ **Honest note:** Risk labels are transparent threshold rules applied to **real observed weather** — not disaster records. The 100% measures how well the model reproduces those rules; it is not proof of predicting real disasters. Forecast risk applies the same rule to Open-Meteo forecast weather. CO₂ is a fixed annual mean (NOAA 2024), not a live city input. No real-world disruption outcomes or carbon-emission savings are claimed. This is an internship prototype.
 
 ---
 
