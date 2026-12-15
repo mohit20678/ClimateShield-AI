@@ -57,11 +57,12 @@
           <div class="divider"></div>
           <div class="sim-zone">
           <small class="sim-label">WHAT-IF / STRESS SIMULATION — optional. Leave as fetched for live prediction.</small>
-          <label>Temperature <b id="v-temp">32</b>°C<input type="range" id="temp" min="-5" max="50" step="0.5" value="32"></label>
-          <label>Humidity <b id="v-hum">65</b>%<input type="range" id="hum" min="10" max="100" step="1" value="65"></label>
-          <label>Rainfall <b id="v-rain">40</b> mm<input type="range" id="rain" min="0" max="300" step="1" value="40"></label>
-          <label>Wind speed <b id="v-wind">18</b> km/h<input type="range" id="wind" min="0" max="100" step="1" value="18"></label>
-          <label>CO₂ level <b id="v-co2">424.61</b> ppm <small class="muted">(fixed annual mean, NOAA 2024 — not a live city input)</small>
+          <label>Temperature <b><span id="v-temp">32</span>°C</b><input type="range" id="temp" min="-5" max="50" step="0.5" value="32"></label>
+          <label>Humidity <b><span id="v-hum">65</span>%</b><input type="range" id="hum" min="10" max="100" step="1" value="65"></label>
+          <label>Rainfall <b><span id="v-rain">40</span> mm</b><input type="range" id="rain" min="0" max="300" step="1" value="40"></label>
+          <label>Wind speed <b><span id="v-wind">18</span> km/h</b><input type="range" id="wind" min="0" max="100" step="1" value="18"></label>
+          <label class="co2-label">CO₂ level <b><span id="v-co2">424.61</span> ppm</b>
+            <small class="muted">fixed annual mean (NOAA 2024), not a live city input</small>
             <input type="range" id="co2" min="400" max="450" step="0.01" value="424.61" disabled></label>
           <div class="two">
             <label>Season<select id="season"><option>spring</option><option selected>summer</option><option>fall</option><option>winter</option></select></label>
@@ -84,7 +85,7 @@
                 <text class="gauge-lbl" x="100" y="104" text-anchor="middle">RISK SCORE</text>
               </svg>
             </div>
-            <div class="risk" id="risk">—</div>
+            <div class="risk" id="risk" aria-live="polite">—</div>
             <div class="confidence"><span id="conf">0%</span> confidence</div>
             <!-- Why this risk -->
             <div class="reason-card" id="reasonCard"><span class="eyebrow">Why this risk?</span><p id="reasonText">—</p></div>
@@ -157,7 +158,7 @@
                 <feGaussianBlur stdDeviation="0.9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
               </filter>
             </defs>
-            <g class="map-grid">
+            <g class="gridlines">
               <line x1="0" y1="20" x2="100" y2="20"/><line x1="0" y1="40" x2="100" y2="40"/>
               <line x1="0" y1="60" x2="100" y2="60"/><line x1="0" y1="80" x2="100" y2="80"/>
               <line x1="20" y1="0" x2="20" y2="100"/><line x1="40" y1="0" x2="40" y2="100"/>
@@ -217,8 +218,8 @@
 
     <!-- ACCURACY BREAKDOWN -->
     <section class="wrap section" id="accuracy">
-      <h2>Model Accuracy</h2>
-      <p class="sub">Measured on held-out real data — not a claim, a calculation.</p>
+      <h2>Model Fidelity</h2>
+      <p class="sub">How closely the model reproduces the documented rule, measured on held-out real data. Not a claim — a calculation.</p>
       <div class="acc-grid">
         <div class="panel"><div class="acc-big" id="accBig">—</div><p class="muted" id="accDetail"></p></div>
         <div class="panel"><div id="accClasses" class="acc-classes"></div></div>
@@ -250,7 +251,7 @@
     <section class="wrap cta">
       <h2>Real data. Real predictions.</h2>
       <p>Built by Carbon Crunchers · Mohit Yogesh Hedau & Pranavi Udatha</p>
-      <div><a class="btn primary" href="https://github.com/mohit20678/climateshield-ai-app" target="_blank" rel="noopener">Source</a></div>
+      <div><a class="btn primary" href="https://github.com/mohit20678/ClimateShield-AI" target="_blank" rel="noopener">Source</a></div>
     </section>
   </main>
 

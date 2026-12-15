@@ -53,15 +53,15 @@ def frame(i):
     d.text((bx + 15, 141), badge_text, font=badge_font, fill=GOLD)
 
     # stats with counting animation
-    stats = [("10,960", "REAL RECORDS"), ("10", "INDIAN CITIES"), ("200", "DECISION TREES"), ("99.95%", "TEST ACCURACY")]
+    stats = [("18,270", "REAL RECORDS"), ("10", "INDIAN CITIES"), ("200", "DECISION TREES"), ("100%", "RULE FIDELITY")]
     sx = 80
     prog = min(1.0, (i + 1) / 12)
     for val, label in stats:
         num = val
-        if val == "99.95%":
-            num = f"{99.95 * prog:.2f}%"
-        elif val == "10,960":
-            num = f"{int(10960 * prog):,}"
+        if val == "100%":
+            num = f"{100 * prog:.0f}%"
+        elif val == "18,270":
+            num = f"{int(18270 * prog):,}"
         elif val == "200":
             num = str(int(200 * prog))
         d.text((sx, 196), num, font=stat_font, fill=GOLD if i % 6 < 3 else CORAL)

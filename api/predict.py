@@ -110,13 +110,19 @@ class handler(BaseHandler):
             else:
                 reason = f"{risk.capitalize()} risk reflects stable conditions across all seven indicators."
 
+            # 0-100 severity derived from class probabilities; separate from confidence.
+            severity = round(float(
+                probs[labels.index("low")] * 10
+                + probs[labels.index("medium")] * 50
+                + probs[labels.index("high")] * 90
+            ))
             result = {
                 "risk": risk,
                 "probabilities": {labels[i]: round(float(probs[i]), 4) for i in range(len(labels))},
                 "confidence": round(float(max(probs)), 4),
                 "explanation": drivers,
                 "reason": reason,
-                "risk_score": round(float(max(probs)) * 100),
+                "risk_score": severity,
                 "actions": actions(risk, drivers),
                 "alert": {
                     "active": risk == "high",

@@ -1,0 +1,49 @@
+{
+  "accuracy": 1.0,
+  "test_records": 3654,
+  "confusion_matrix": [
+    [
+      187,
+      0,
+      0
+    ],
+    [
+      0,
+      2534,
+      0
+    ],
+    [
+      0,
+      0,
+      933
+    ]
+  ],
+  "classes": [
+    "high",
+    "low",
+    "medium"
+  ],
+  "per_class": [
+    {
+      "class": "high",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 187
+    },
+    {
+      "class": "low",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 2534
+    },
+    {
+      "class": "medium",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 933
+    }
+  ]
+}

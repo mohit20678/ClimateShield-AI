@@ -14,12 +14,11 @@
 
 [![Live Site](https://img.shields.io/badge/●%20LIVE-Vercel-000000?style=for-the-badge&logo=vercel)](https://climateshield-ai-app.vercel.app/)
 [![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-API-009485?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![HTML5](https://img.shields.io/badge/HTML5-Frontend-E34F26?style=for-the-badge&logo=html5&logoColor=white)](https://developer.mozilla.org)
 [![CSS3](https://img.shields.io/badge/CSS3-Styling-1572B6?style=for-the-badge&logo=css3&logoColor=white)](https://developer.mozilla.org)
 [![JavaScript](https://img.shields.io/badge/JavaScript-UI-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](https://developer.mozilla.org)
 [![scikit-learn](https://img.shields.io/badge/scikit--learn-Model-F79320?style=for-the-badge&logo=scikit-learn&logoColor=white)](https://scikit-learn.org)
-[![License](https://img.shields.io/badge/Internship-Project%202026-4F46E5?style=for-the-badge)](https://github.com/mohit20678/climateshield-ai-app)
+[![License](https://img.shields.io/badge/Internship-Project%202026-4F46E5?style=for-the-badge)](https://github.com/mohit20678/ClimateShield-AI)
 
 <br>
 
@@ -84,7 +83,7 @@ It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, win
 | 11 | 🕘 **Prediction History** | Last 5 predictions saved in your browser |
 | 12 | 🔗 **Share & Export** | Copy a shareable prediction link + download results as CSV |
 
-**Plus:** Model Accuracy breakdown (real per-class F1 scores) and a **Real Data Proof** section showing unmodified CSV rows and source licence.
+**Plus:** Model Fidelity breakdown (real per-class F1 scores) and a **Real Data Proof** section showing unmodified CSV rows and source licence.
 
 ---
 
@@ -93,7 +92,7 @@ It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, win
 | Layer | Technology |
 |-------|-----------|
 | **Frontend** | HTML5 · CSS3 · Vanilla JavaScript (no framework) |
-| **Backend** | Python · FastAPI (Vercel serverless functions) |
+| **Backend** | Python · Vercel serverless functions (`http.server` handlers, no web framework) |
 | **ML Model** | Random Forest Classifier — 200 trees |
 | **Training** | scikit-learn · pandas · NumPy · joblib |
 | **Data** | 18,270 real records — Open-Meteo (10,960) + Kaggle Indian Climate Dataset (7,310), both CC BY 4.0 |
@@ -131,7 +130,7 @@ It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, win
 
 ---
 
-## 📊 Real Data & Honest Accuracy
+## 📊 Real Data & Honest Metrics
 
 | Item | Detail |
 |------|--------|
@@ -144,7 +143,7 @@ It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, win
 | **Rule fidelity** | **100%** on 3,654 held-out real records |
 | **Per-class F1** | High 1.00 · Low 1.00 · Medium 1.00 |
 
-> ⚠️ **Honest note:** Risk labels are transparent threshold rules applied to **real observed weather** — not disaster records. The 100% measures how well the model reproduces those rules; it is not proof of predicting real disasters. Forecast risk applies the same rule to Open-Meteo forecast weather. CO₂ is a fixed annual mean (NOAA 2024), not a live city input. No real-world disruption outcomes or carbon-emission savings are claimed. This is an internship prototype.
+> ⚠️ **Honest note:** Risk labels are transparent threshold rules applied to **real observed weather** — not disaster records. The 100% measures how well the model reproduces those rules; it is not proof of predicting real disasters. Held-out set: every 5th record (a systematic 80/20 split) with the model refit on the other 80% before measuring — never a random split. Forecast risk applies the same rule to Open-Meteo forecast weather. CO₂ is a fixed annual mean (NOAA 2024), not a live city input. No real-world disruption outcomes or carbon-emission savings are claimed. This is an internship prototype.
 
 ---
 
@@ -158,17 +157,20 @@ ClimateShield-AI/
 ├── config.js               # API base URL (/api on Vercel)
 ├── vercel.json             # Vercel functions + rewrites
 ├── api/
-│   ├── index.py            # FastAPI app
 │   ├── predict.py          # Risk prediction + explanation + what-if
-│   ├── weather.py          # Live Open-Meteo weather
+│   ├── weather.py          # Live Open-Meteo weather + hourly/7-day forecast
 │   ├── riskboard.py        # All 10 cities at once
 │   ├── cities.py           # Map coordinates
 │   ├── trends.py           # Historical monthly averages
-│   ├── metrics.py          # Real accuracy metrics
+│   ├── metrics.py          # Rule-fidelity metrics on held-out data
 │   ├── sample.py           # Raw CSV rows as proof
 │   ├── health.py, info.py, options.py, shared.py
-│   ├── data/climate_risk_real.csv
+│   ├── data/climate_risk_combined.csv
 │   └── models/             # model.joblib, scaler.joblib, encoders.joblib
+├── tools/
+│   ├── dev_server.py       # Local site + API (python tools/dev_server.py)
+│   ├── build_combined.py   # Dataset builder
+│   └── train_combined.py   # Model training
 └── README.md
 ```
 
@@ -177,18 +179,18 @@ ClimateShield-AI/
 ## 🚀 Run Locally
 
 ```bash
-git clone https://github.com/mohit20678/climateshield-ai-app.git
-cd climateshield-ai-app
+git clone https://github.com/mohit20678/ClimateShield-AI.git
+cd ClimateShield-AI
 
-pip install fastapi uvicorn numpy pandas scikit-learn joblib
+pip install -r api/requirements.txt
 
-# Start the backend
-python -m uvicorn api.index:app --port 8000
-
-# Serve the frontend (separate terminal)
-python -m http.server 3000
-# Open http://localhost:3000 and set config.js to http://127.0.0.1:8000/api
+# Serve the site and the /api endpoints together
+python tools/dev_server.py
+# Open http://localhost:3000
 ```
+
+`tools/dev_server.py` routes `/api/weather`, `/api/predict` and the rest to the
+matching `api/*.py` handler, so local behaviour matches Vercel.
 
 ---
 

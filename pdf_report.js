@@ -33,7 +33,11 @@
       const W = 595, M = 40, CW = W - M * 2;
       const riskRaw = clean(document.getElementById("risk")).replace(/ RISK/i, "").toLowerCase();
       const rc = riskRaw === "high" ? HIGH : riskRaw === "medium" ? MED : LOW;
-      const score = clean(document.getElementById("gaugeNum")) || "0";
+      // Use the API's 0-100 severity, not the gauge, which may still be animating.
+      const last = window.__csResult;
+      const score = (last && last.risk_score != null)
+        ? String(last.risk_score)
+        : (clean(document.getElementById("gaugeNum")) || "0");
       const conf = clean(document.getElementById("conf")) || "";
       const reason = clean(document.getElementById("reasonText"));
       const stamp = new Date().toLocaleString();

@@ -1,30 +1,30 @@
-"""Accuracy breakdown: real confusion matrix and per-class metrics from held-out test data."""
+"""Rule-fidelity breakdown: confusion matrix and per-class metrics on held-out data."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import csv
-import numpy as np
-import joblib
-from collections import defaultdict
+import json
 from shared import BaseHandler, reply
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 MODELS = os.path.join(BASE, "models")
 DATA = os.path.join(BASE, "data", "climate_risk_combined.csv")
 
-model = joblib.load(os.path.join(MODELS, "model.joblib"))
-scaler = joblib.load(os.path.join(MODELS, "scaler.joblib"))
-encoders = joblib.load(os.path.join(MODELS, "encoders.joblib"))
-LABELS = list(encoders["target"].classes_)
-MONTH = {m: s for m, s in [(1,"winter"),(2,"winter"),(3,"spring"),(4,"spring"),(5,"spring"),
-        (6,"summer"),(7,"summer"),(8,"summer"),(9,"fall"),(10,"fall"),(11,"fall"),(12,"winter")]}
-
 
 def compute():
+    # Heavy imports live here so the cached JSON path stays instant on cold start.
+    import joblib
+    import numpy as np
+
+    model = joblib.load(os.path.join(MODELS, "model.joblib"))
+    scaler = joblib.load(os.path.join(MODELS, "scaler.joblib"))
+    encoders = joblib.load(os.path.join(MODELS, "encoders.joblib"))
+    LABELS = list(encoders["target"].classes_)
+
     rows = []
     with open(DATA, newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
             rows.append(row)
-    # deterministic stratified-style split (every 5th record held out)
+    # deterministic systematic split (every 5th record held out), never random
     train, test = [], []
     for i, row in enumerate(rows):
         (test if i % 5 == 0 else train).append(row)
@@ -65,6 +65,12 @@ def compute():
 class handler(BaseHandler):
     def do_GET(self):
         try:
+            # Precomputed by tools/build_metrics.py: instant, avoids an 11s refit.
+            cached = os.path.join(BASE, "data", "metrics.json")
+            if os.path.isfile(cached):
+                with open(cached, encoding="utf-8") as f:
+                    reply(self, 200, json.load(f))
+                return
             reply(self, 200, compute())
         except Exception as e:
             reply(self, 500, {"error": str(e)})

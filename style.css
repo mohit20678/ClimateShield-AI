@@ -167,18 +167,20 @@ select{width:100%;padding:.65rem .8rem;margin-top:.4rem;background:var(--ink2);c
 .acc-row .track{height:7px}
 
 /* Interactive India map - gold blueprint, not cyan */
+.map-grid{display:grid;grid-template-columns:1.25fr .9fr;gap:1.5rem;max-width:920px;margin:0 auto;align-items:start}
 .map-panel{position:relative;overflow:hidden;background:radial-gradient(circle at 40% 46%,rgba(245,185,66,.07),transparent 65%)}
 .india{width:100%;max-width:520px;height:auto;filter:drop-shadow(0 10px 14px rgba(0,0,0,.6))}
 .india .land{fill:url(#landGrad);stroke:var(--gold);stroke-width:.55;stroke-linejoin:round;animation:landGlow 3.5s ease-in-out infinite}
 @keyframes landGlow{0%,100%{stroke-opacity:.75}50%{stroke-opacity:1;stroke-width:.75}}
 .india .state-line path{fill:none;stroke:rgba(245,185,66,.4);stroke-width:.3;stroke-dasharray:1.4 1;animation:dash 12s linear infinite}
 @keyframes dash{to{stroke-dashoffset:-30}}
-.india .map-grid line{stroke:rgba(245,185,66,.1);stroke-width:.2}
+.india .gridlines line{stroke:rgba(245,185,66,.1);stroke-width:.2}
 .radar-arcs circle{fill:none;stroke:rgba(245,185,66,.16);stroke-width:.25}
 .radar-arcs .sweep{fill:rgba(245,185,66,.06);stroke:rgba(245,185,66,.3);stroke-width:.3;transform-origin:40px 46px;animation:sweep 6s linear infinite}
 @keyframes sweep{to{transform:rotate(360deg)}}
 .marker{cursor:pointer;transition:.25s;stroke:var(--ink);stroke-width:.5;filter:url(#glowDot)}
 .marker.low{fill:var(--low)}.marker.medium{fill:var(--med)}.marker.high{fill:var(--high)}
+.marker.unknown{fill:var(--muted)}
 .marker:hover,.marker.active{fill:#fff;r:3.1;stroke:#fff;stroke-width:.4}
 .pulse{fill:none;stroke-width:.4;animation:ping 2.6s ease-out infinite}
 @keyframes ping{0%{r:1.5;opacity:.9}100%{r:4.6;opacity:0}}
@@ -201,6 +203,8 @@ select{width:100%;padding:.65rem .8rem;margin-top:.4rem;background:var(--ink2);c
 .col .val{font-size:.62rem;color:var(--paper);margin-bottom:4px}
 .col .lbl{font-size:.65rem;color:var(--muted);margin-top:6px}
 
+.proof-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem}
+.proof-grid>*{min-width:0}
 .proof-card p{font-size:.85rem;color:var(--muted);margin-bottom:.7rem}
 .proof-card b{color:var(--paper)}
 .sample-rows{background:var(--ink2);border:1px solid var(--line);max-height:220px;overflow:auto;margin-top:.6rem;padding:.8rem}
@@ -211,16 +215,22 @@ select{width:100%;padding:.65rem .8rem;margin-top:.4rem;background:var(--ink2);c
 /* Automation, simulation labelling and future forecast */
 .sim-zone{border:1px dashed var(--gold);padding:.7rem;margin:.4rem 0}
 .sim-label{display:block;color:var(--gold);letter-spacing:.1em;font-size:.66rem;font-weight:700;margin-bottom:.5rem}
+.co2-label small{display:block;clear:both;font-size:.7rem;line-height:1.4;margin-top:.1rem}
+.sim-zone input[type=range]:disabled{opacity:.45;cursor:not-allowed}
 .stale-warn{margin:.5rem 0;padding:.55rem .7rem;border-left:3px solid var(--coral);background:rgba(255,107,87,.1);color:#ffd9d3;font-size:.8rem}
 .map-weather .src,.src{color:var(--muted);font-size:.7rem;margin-top:.4rem;grid-column:1/-1}
-.forecast{margin:1.2rem 0}
+.forecast{max-width:920px;margin:1.5rem auto 0}
 .forecast h3 small{display:block;color:var(--muted);font-size:.72rem;font-weight:400;margin-top:.3rem}
 .forecast h4{color:var(--gold);font-size:.72rem;letter-spacing:.14em;margin:1rem 0 .5rem}
 .forecast-grid{display:grid;gap:.6rem}
-.forecast-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.5rem}
+.forecast-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:.5rem}
 .forecast-item{background:var(--ink2);border:1px solid var(--line);border-top:2px solid var(--gold);padding:.6rem;display:grid;gap:.18rem;font-size:.76rem}
+.forecast-item.low{border-top-color:var(--low)}
+.forecast-item.medium{border-top-color:var(--med)}
+.forecast-item.high{border-top-color:var(--high)}
 .forecast-item b{color:var(--gold);font-family:'Space Grotesk',sans-serif}
 .forecast-item span{color:var(--muted)}
+.forecast-item .season{text-transform:capitalize;color:var(--paper);font-size:.72rem}
 .forecast-item .badge-risk{justify-self:start;font-size:.66rem}
 
 .cta{text-align:center;padding:4rem 0 2rem}
