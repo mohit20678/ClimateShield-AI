@@ -33,9 +33,7 @@
       const W = 595, M = 40, CW = W - M * 2;
       const riskRaw = clean(document.getElementById("risk")).replace(/ RISK/i, "").toLowerCase();
       const rc = riskRaw === "high" ? HIGH : riskRaw === "medium" ? MED : LOW;
-      // prefer the confidence value from the API (gauge may still be animating)
-      const confRaw = clean(document.getElementById("conf"));
-      const score = confRaw ? confRaw.replace("%", "").trim() : (clean(document.getElementById("gaugeNum")) || "0");
+      const score = clean(document.getElementById("gaugeNum")) || "0";
       const conf = clean(document.getElementById("conf")) || "";
       const reason = clean(document.getElementById("reasonText"));
       const stamp = new Date().toLocaleString();
