@@ -19,7 +19,7 @@
       <a class="logo" href="#top">🌍 ClimateShield<span>.AI</span></a>
       <nav>
         <a href="#predict">Predict</a><a href="#board">Board</a><a href="#map">Map</a>
-        <a href="#reasonCard">Why</a><a href="#trends">Trends</a><a href="#accuracy">Accuracy</a>
+        <a href="#result">Why</a><a href="#trends">Trends</a><a href="#accuracy">Accuracy</a>
         <a class="pill" href="#predict">Try it →</a>
       </nav>
     </div>
@@ -36,7 +36,7 @@
         <div><b data-count="18270">0</b><span>real observations</span></div>
         <div><b data-count="10">0</b><span>Indian cities</span></div>
         <div><b data-count="200">0</b><span>decision trees</span></div>
-        <div><b data-count="99.95" data-dec="2">0</b><span>% test accuracy</span></div>
+        <div><b data-count="100" data-dec="0">0</b><span>% rule fidelity</span></div>
       </div>
       <div class="hero-actions"><a href="#predict" class="btn primary">Run prediction</a><a href="#map" class="btn ghost">Explore map</a></div>
     </section>
@@ -68,7 +68,7 @@
         </form>
 
         <div class="panel result" id="result">
-          <div class="idle" id="idle"><div class="pulse">◎</div><p>Ready. Fetch live weather or run the model.</p><small>Random Forest · 10,960 real records</small></div>
+          <div class="idle" id="idle"><div class="pulse">◎</div><p>Ready. Fetch live weather or run the model.</p><small>Random Forest · 18,270 real records</small></div>
           <div class="out" id="out" hidden>
             <!-- Animated risk gauge -->
             <div class="gauge-wrap">
@@ -196,7 +196,7 @@
     <!-- TRENDS -->
     <section class="wrap section" id="trends">
       <h2>Historical Trends</h2>
-      <p class="sub">Real monthly averages from 10,960 observations (2022–2024).</p>
+      <p class="sub">Real monthly averages from 18,270 records (2022–2025).</p>
       <div class="trend-controls">
         <select id="trendCity"><option value="ALL">All India</option><option>Delhi</option><option>Mumbai</option><option>Chennai</option><option>Kolkata</option><option>Hyderabad</option><option>Bengaluru</option><option>Pune</option><option>Ahmedabad</option><option>Jaipur</option><option>Lucknow</option></select>
       </div>
