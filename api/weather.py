@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import json
 import urllib.parse
 import urllib.request
-from shared import BaseHandler, CITIES, SEASON, reply, risk_from_weather
+from shared import BaseHandler, CITIES, LOCATIONS, SEASON, reply, risk_from_weather
 
 # Fixed annual mean (NOAA 2024). Not a live city-level input.
 CO2 = 424.61
@@ -93,9 +93,9 @@ class handler(BaseHandler):
         try:
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             city = q.get("city", ["Delhi"])[0]
-            if city not in CITIES:
-                reply(self, 400, {"error": "Unknown city"}); return
-            info = CITIES[city]
+            if city not in LOCATIONS:
+                reply(self, 400, {"error": "Unknown city or state"}); return
+            info = LOCATIONS[city]
             w = fetch_weather(info["lat"], info["lon"])
             w["city"] = city
             w["region"] = info["region"]

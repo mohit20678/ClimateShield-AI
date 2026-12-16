@@ -48,8 +48,22 @@
       <div id="alertBox" class="alert hidden"></div>
       <div class="predict-grid">
         <form class="panel" id="form">
-          <label class="city-label">🌆 City (live weather)
-            <select id="city"><option>Delhi</option><option>Mumbai</option><option>Chennai</option><option>Kolkata</option><option>Hyderabad</option><option>Bengaluru</option><option>Pune</option><option>Ahmedabad</option><option>Jaipur</option><option>Lucknow</option></select>
+          <label class="city-label">📍 City or state (live weather)
+            <select id="city">
+              <optgroup label="Major cities">
+                <option>Delhi</option><option>Mumbai</option><option>Chennai</option><option>Kolkata</option><option>Hyderabad</option>
+                <option>Bengaluru</option><option>Pune</option><option>Ahmedabad</option><option>Jaipur</option><option>Lucknow</option>
+              </optgroup>
+              <optgroup label="All states — capital weather">
+                <option>Andhra Pradesh</option><option>Arunachal Pradesh</option><option>Assam</option><option>Bihar</option>
+                <option>Chhattisgarh</option><option>Goa</option><option>Gujarat</option><option>Haryana</option>
+                <option>Himachal Pradesh</option><option>Jharkhand</option><option>Karnataka</option><option>Kerala</option>
+                <option>Madhya Pradesh</option><option>Maharashtra</option><option>Manipur</option><option>Meghalaya</option>
+                <option>Mizoram</option><option>Nagaland</option><option>Odisha</option><option>Punjab</option>
+                <option>Rajasthan</option><option>Sikkim</option><option>Tamil Nadu</option><option>Telangana</option>
+                <option>Tripura</option><option>Uttar Pradesh</option><option>Uttarakhand</option><option>West Bengal</option>
+              </optgroup>
+            </select>
           </label>
           <button type="button" class="btn fetch" id="fetchBtn">⚡ Refresh live weather</button>
           <small id="fetchStatus" class="muted"></small>

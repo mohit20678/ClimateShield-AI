@@ -57,7 +57,7 @@ It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, win
 
 <table>
 <tr>
-<td align="center" width="25%"><img src="https://img.shields.io/badge/1-Live%20Weather-00d4aa?style=for-the-badge&logo=cloud&logoColor=white"/><br/><b>Real Open-Meteo weather</b><br/><sub>Fetched live for 10 Indian cities</sub></td>
+<td align="center" width="25%"><img src="https://img.shields.io/badge/1-Live%20Weather-00d4aa?style=for-the-badge&logo=cloud&logoColor=white"/><br/><b>Real Open-Meteo weather</b><br/><sub>Fetched live for 10 major cities and all 28 states</sub></td>
 <td align="center" width="25%"><img src="https://img.shields.io/badge/2-India%20Map-00a896?style=for-the-badge&logo=map&logoColor=white"/><br/><b>Glowing neon map</b><br/><sub>Radar sweep + risk markers</sub></td>
 <td align="center" width="25%"><img src="https://img.shields.io/badge/3-Explainable%20AI-ff6b57?style=for-the-badge&logo=brain&logoColor=white"/><br/><b>Why this risk?</b><br/><sub>Plain-language reasoning</sub></td>
 <td align="center" width="25%"><img src="https://img.shields.io/badge/4-Risk%20Gauge-f5b942?style=for-the-badge&logo=speedometer&logoColor=black"/><br/><b>Animated gauge</b><br/><sub>Sweeps to risk score</sub></td>
@@ -70,7 +70,7 @@ It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, win
 
 | # | Feature | What it does |
 |---|---------|--------------|
-| 1 | 🌡️ **Live Weather Integration** | Fetches real current weather for 10 Indian cities from Open-Meteo and fills every input automatically |
+| 1 | 🌡️ **Live Weather Integration** | Fetches real current weather for 10 major cities and all 28 states (capital weather) from Open-Meteo and fills every input automatically |
 | 2 | 🗺️ **Interactive India Map** | Glowing neon map with real geographic outline, state divisions, radar sweep and risk-coloured clickable city markers |
 | 3 | 🧠 **Explainable AI** | Shows which factor drove each prediction, with importance scores and a plain-language "Why this risk?" sentence |
 | 4 | 📦 **Supply Chain Actions** | Practical, risk-specific steps — reroute shipments, buffer stock, find alternate suppliers |
@@ -137,7 +137,7 @@ It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, win
 | **Source** | Open-Meteo Historical Archive API + Kaggle Indian Climate Dataset (2024–2025) |
 | **Licence** | CC BY 4.0 for both sources |
 | **Records** | 18,270 real daily observations (10,960 Open-Meteo + 7,310 Kaggle) |
-| **Coverage** | 10 Indian cities · 2022–2025 |
+| **Coverage** | 10 major cities + all 28 states selectable · model trained on 2022–2025 |
 | **Features** | Temperature, humidity, rainfall, CO₂, wind speed, season, region |
 | **Live data** | Current weather + hourly and 7-day forecast from Open-Meteo, with source and timestamp |
 | **Rule fidelity** | **100%** on 3,654 held-out real records |
