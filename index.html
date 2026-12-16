@@ -44,7 +44,7 @@
     <!-- PREDICT + ALERT -->
     <section class="wrap section" id="predict">
       <h2>Live Prediction</h2>
-      <p class="sub">Fully automatic: live weather is fetched and the risk model runs on load. The advanced panel is optional, for what-if testing only.</p>
+      <p class="sub">Fully automatic: live weather is fetched and the risk model runs on load — no manual input required.</p>
       <div id="alertBox" class="alert hidden"></div>
       <div class="predict-grid">
         <form class="panel" id="form">
@@ -63,22 +63,8 @@
               <div>Rain<b><span id="ro-rain">—</span> mm</b></div>
               <div>Wind<b><span id="ro-wind">—</span> km/h</b></div>
             </div>
+            <small class="auto-meta">CO₂ <b>424.61 ppm</b> — fixed annual mean (NOAA 2024), not a live city input<br>Season <b id="ro-season">—</b> · Region <b id="ro-region">—</b></small>
           </div>
-          <details class="sim-zone" id="simDetails">
-          <summary>Advanced — what-if / stress test <span class="opt">optional</span></summary>
-          <p class="sim-hint">Open only to ask “what happens if…”. Every slider change re-runs the model automatically.</p>
-          <label>Temperature <b><span id="v-temp">32</span>°C</b><input type="range" id="temp" min="-5" max="50" step="0.5" value="32"></label>
-          <label>Humidity <b><span id="v-hum">65</span>%</b><input type="range" id="hum" min="10" max="100" step="1" value="65"></label>
-          <label>Rainfall <b><span id="v-rain">40</span> mm</b><input type="range" id="rain" min="0" max="300" step="1" value="40"></label>
-          <label>Wind speed <b><span id="v-wind">18</span> km/h</b><input type="range" id="wind" min="0" max="100" step="1" value="18"></label>
-          <label class="co2-label">CO₂ level <b><span id="v-co2">424.61</span> ppm</b>
-            <small class="muted">fixed annual mean (NOAA 2024), not a live city input</small>
-            <input type="range" id="co2" min="400" max="450" step="0.01" value="424.61" disabled></label>
-          <div class="two">
-            <label>Season<select id="season"><option>spring</option><option selected>summer</option><option>fall</option><option>winter</option></select></label>
-            <label>Region<select id="region"><option>tropical</option><option selected>temperate</option><option>arid</option></select></label>
-          </div>
-          </details>
           <button class="btn ghost full" type="submit" id="run">↻ Re-run prediction</button>
           <small id="err" class="err"></small>
         </form>

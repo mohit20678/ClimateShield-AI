@@ -12,46 +12,50 @@ function fmtStamp(iso) {
   return d.toLocaleString(undefined, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
-function bindSlider(id, out) {
-  const el = $(id), label = $(out);
-  const u = () => label.textContent = el.value;
-  el.addEventListener("input", u); u();
+/* The only inputs are the live ones fetched from Open-Meteo.
+   There is no manual entry path in the UI. */
+let live = {
+  temperature: null, humidity: null, rainfall: null,
+  wind_speed: null, season: "winter", region: "temperate",
+};
+
+/* Read-only strip shows real fetched numbers only. */
+function setLiveReadout() {
+  const set = (id, v) => {
+    const el = $("ro-" + id);
+    if (el && v !== null && v !== undefined) el.textContent = v;
+  };
+  set("temp", live.temperature);
+  set("hum", live.humidity);
+  set("rain", live.rainfall);
+  set("wind", live.wind_speed);
+  const s = $("ro-season"), r = $("ro-region");
+  if (s && live.season) s.textContent = live.season;
+  if (r && live.region) r.textContent = live.region;
 }
 
-/* The read-only strip shows LIVE-FETCHED numbers only.
-   What-if slider moves must never overwrite it. */
-function setLiveReadout(temp, hum, rain, wind) {
-  const set = (id, v) => { const el = $("ro-" + id); if (el && v !== undefined && v !== null) el.textContent = v; };
-  set("temp", temp); set("hum", hum); set("rain", rain); set("wind", wind);
-}
-
-function syncLabels() {
-  ["temp|v-temp","hum|v-hum","rain|v-rain","wind|v-wind","co2|v-co2"].forEach(s => {
-    const [id, out] = s.split("|"), el = $(id), label = $(out);
-    if (el && label) label.textContent = el.value;
-  });
-}
-
-/* Auto-apply: touching a what-if slider re-runs the model by itself.
-   Bound to "change" (fires on release), so programmatic fills do not loop. */
-let simTimer = null;
-function autoApply() {
-  syncLabels();
-  clearTimeout(simTimer);
-  simTimer = setTimeout(() => runPrediction(), 400);
+/* Copy one weather response into the model inputs. */
+function applyWeather(d) {
+  live.temperature = d.temperature;
+  live.humidity = d.humidity;
+  live.rainfall = d.rainfall;
+  live.wind_speed = d.wind_speed;
+  if (d.season) live.season = d.season;
+  if (d.region) live.region = d.region;
+  setLiveReadout();
 }
 
 function currentInputs() {
   return {
-    temperature: parseFloat($("temp").value),
-    humidity: parseFloat($("hum").value),
-    rainfall: parseFloat($("rain").value),
-    co2_level: parseFloat($("co2").value),
-    wind_speed: parseFloat($("wind").value),
-    season: $("season").value,
-    region: $("region").value,
+    temperature: live.temperature,
+    humidity: live.humidity,
+    rainfall: live.rainfall,
+    co2_level: 424.61,          // fixed annual mean, never a live city input
+    wind_speed: live.wind_speed,
+    season: live.season,
+    region: live.region,
     city: $("city").value,
-    whatif: true,
+    whatif: true,               // still returns the automatic what-if ramp
   };
 }
 
@@ -64,15 +68,7 @@ async function fetchWeather() {
     const r = await fetch(`${API}/weather?city=${encodeURIComponent(city)}`);
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || "Failed");
-    $("temp").value = d.temperature; $("hum").value = d.humidity;
-    $("rain").value = d.rainfall; $("wind").value = d.wind_speed;
-    $("co2").value = d.co2_level;
-    $("season").value = d.season; $("region").value = d.region;
-    ["temp|v-temp","hum|v-hum","rain|v-rain","wind|v-wind","co2|v-co2"].forEach(s => {
-      const [a,b] = s.split("|");
-      const el = $(a); el.dispatchEvent(new Event("input", {bubbles:true}));
-    });
-    setLiveReadout(d.temperature, d.humidity, d.rainfall, d.wind_speed);
+    applyWeather(d);
     $("fetchStatus").textContent = `✓ Live · ${fmtStamp(d.observed_at)} · ${d.source}`;
     if ($("staleWarn")) $("staleWarn").hidden = true;
     showMapWeather(city, d);
@@ -140,6 +136,10 @@ async function autoLoad() {
 async function runPrediction(e) {
   if (e) e.preventDefault();
   $("err").textContent = "";
+  if (live.temperature === null || live.humidity === null) {
+    $("err").textContent = "Live weather is not loaded yet — press “Refresh live weather”.";
+    return;
+  }
   $("run").textContent = "Analyzing…"; $("run").disabled = true;
   try {
     const r = await fetch(`${API}/predict`, {
@@ -306,16 +306,9 @@ async function selectCity(city) {
       <div class="src">${d.source} · observed ${fmtStamp(d.observed_at)}</div>`;
     renderForecast(city, d);
     $("city").value = city;
-    const fill = () => {
-      $("temp").value=d.temperature; $("hum").value=d.humidity; $("rain").value=d.rainfall;
-      $("wind").value=d.wind_speed; $("co2").value=d.co2_level;
-      $("season").value=d.season; $("region").value=d.region;
-      ["temp|v-temp","hum|v-hum","rain|v-rain","wind|v-wind","co2|v-co2"].forEach(s=>{
-        const [a,b]=s.split("|"); $(a).dispatchEvent(new Event("input",{bubbles:true}));});
-    };
-    fill();
+    applyWeather(d);
     runPrediction();
-    $("mapPredict").onclick = () => { fill(); runPrediction(); };
+    $("mapPredict").onclick = () => { runPrediction(); };
   } catch(e) {
     $("mapInfo").textContent = "Live weather unavailable for this city.";
     if ($("staleWarn")) {
@@ -373,26 +366,21 @@ function exportCSV() {
 function applyUrlParams() {
   const p = new URLSearchParams(location.search);
   if (!p.has("temperature")) return;
-  // Shared links use readable keys; the sliders use short ids.
-  const fields = { temperature: "temp", humidity: "hum", rainfall: "rain", wind_speed: "wind" };
-  Object.entries(fields).forEach(([key, id]) => {
-    if (p.has(key)) { const el = $(id); if (el) el.value = p.get(key); }
-  });
-  // CO2 is a fixed annual mean; shared links never override it.
-  if ($("co2")) $("co2").value = "424.61";
-  ["season","region","city"].forEach(k => {
-    if (p.has(k)) { const el = $(k); if (el) el.value = p.get(k); }
-  });
-  ["temp|v-temp","hum|v-hum","rain|v-rain","wind|v-wind","co2|v-co2"].forEach(s => {
-    const [a,b]=s.split("|"); const el=$(a); if(el) el.dispatchEvent(new Event("input",{bubbles:true}));
-  });
+  // Shared links carry their own values into the live input store.
+  const num = k => (p.has(k) && p.get(k) !== "" ? parseFloat(p.get(k)) : null);
+  live.temperature = num("temperature");
+  live.humidity = num("humidity");
+  live.rainfall = num("rainfall");
+  live.wind_speed = num("wind_speed");
+  if (p.has("season")) live.season = p.get("season");
+  if (p.has("region")) live.region = p.get("region");
+  if (p.has("city")) $("city").value = p.get("city");
+  setLiveReadout();
   // These numbers came from the link, not from live weather. Say so.
   if ($("autoHead")) {
     $("autoHead").textContent = "🔗 Shared-link values — not live weather";
     $("autoHead").style.color = "var(--gold)";
   }
-  setLiveReadout($("temp").value, $("hum").value, $("rain").value, $("wind").value);
-  if ($("simDetails")) $("simDetails").open = true;
   setTimeout(runPrediction, 400);
 }
 
@@ -498,13 +486,7 @@ function animateCounters() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  ["temp|v-temp","hum|v-hum","rain|v-rain","wind|v-wind","co2|v-co2"].forEach(s => {
-    const [a,b]=s.split("|"); bindSlider(a,b); });
   $("form").addEventListener("submit", runPrediction);
-  // What-if inputs apply themselves — no button press required.
-  ["temp","hum","rain","wind"].forEach(id => $(id).addEventListener("change", autoApply));
-  $("season").addEventListener("change", autoApply);
-  $("region").addEventListener("change", autoApply);
   $("fetchBtn").addEventListener("click", () => fetchWeather().then(d => { if (d) runPrediction(); }));
   $("city").addEventListener("change", () => fetchWeather().then(d => { if (d) runPrediction(); }));
   // Before a map city is chosen, this button loads the dropdown city (Delhi by default).
