@@ -18,6 +18,29 @@ function bindSlider(id, out) {
   el.addEventListener("input", u); u();
 }
 
+/* The read-only strip shows LIVE-FETCHED numbers only.
+   What-if slider moves must never overwrite it. */
+function setLiveReadout(temp, hum, rain, wind) {
+  const set = (id, v) => { const el = $("ro-" + id); if (el && v !== undefined && v !== null) el.textContent = v; };
+  set("temp", temp); set("hum", hum); set("rain", rain); set("wind", wind);
+}
+
+function syncLabels() {
+  ["temp|v-temp","hum|v-hum","rain|v-rain","wind|v-wind","co2|v-co2"].forEach(s => {
+    const [id, out] = s.split("|"), el = $(id), label = $(out);
+    if (el && label) label.textContent = el.value;
+  });
+}
+
+/* Auto-apply: touching a what-if slider re-runs the model by itself.
+   Bound to "change" (fires on release), so programmatic fills do not loop. */
+let simTimer = null;
+function autoApply() {
+  syncLabels();
+  clearTimeout(simTimer);
+  simTimer = setTimeout(() => runPrediction(), 400);
+}
+
 function currentInputs() {
   return {
     temperature: parseFloat($("temp").value),
@@ -49,6 +72,7 @@ async function fetchWeather() {
       const [a,b] = s.split("|");
       const el = $(a); el.dispatchEvent(new Event("input", {bubbles:true}));
     });
+    setLiveReadout(d.temperature, d.humidity, d.rainfall, d.wind_speed);
     $("fetchStatus").textContent = `✓ Live · ${fmtStamp(d.observed_at)} · ${d.source}`;
     if ($("staleWarn")) $("staleWarn").hidden = true;
     showMapWeather(city, d);
@@ -127,7 +151,7 @@ async function runPrediction(e) {
     showResult(d);
   } catch (e) {
     $("err").textContent = "API unreachable: " + e.message;
-  } finally { $("run").textContent = "Analyze →"; $("run").disabled = false; }
+  } finally { $("run").textContent = "↻ Re-run prediction"; $("run").disabled = false; }
 }
 
 function riskClass(r) { return r === "high" ? "high" : r === "medium" ? "medium" : "low"; }
@@ -362,6 +386,13 @@ function applyUrlParams() {
   ["temp|v-temp","hum|v-hum","rain|v-rain","wind|v-wind","co2|v-co2"].forEach(s => {
     const [a,b]=s.split("|"); const el=$(a); if(el) el.dispatchEvent(new Event("input",{bubbles:true}));
   });
+  // These numbers came from the link, not from live weather. Say so.
+  if ($("autoHead")) {
+    $("autoHead").textContent = "🔗 Shared-link values — not live weather";
+    $("autoHead").style.color = "var(--gold)";
+  }
+  setLiveReadout($("temp").value, $("hum").value, $("rain").value, $("wind").value);
+  if ($("simDetails")) $("simDetails").open = true;
   setTimeout(runPrediction, 400);
 }
 
@@ -470,6 +501,10 @@ document.addEventListener("DOMContentLoaded", () => {
   ["temp|v-temp","hum|v-hum","rain|v-rain","wind|v-wind","co2|v-co2"].forEach(s => {
     const [a,b]=s.split("|"); bindSlider(a,b); });
   $("form").addEventListener("submit", runPrediction);
+  // What-if inputs apply themselves — no button press required.
+  ["temp","hum","rain","wind"].forEach(id => $(id).addEventListener("change", autoApply));
+  $("season").addEventListener("change", autoApply);
+  $("region").addEventListener("change", autoApply);
   $("fetchBtn").addEventListener("click", () => fetchWeather().then(d => { if (d) runPrediction(); }));
   $("city").addEventListener("change", () => fetchWeather().then(d => { if (d) runPrediction(); }));
   // Before a map city is chosen, this button loads the dropdown city (Delhi by default).
