@@ -19,7 +19,7 @@
       <a class="logo" href="#top">🌍 ClimateShield<span>.AI</span></a>
       <nav>
         <a href="#predict">Predict</a><a href="#board">Board</a><a href="#map">Map</a>
-        <a href="#result">Why</a><a href="#trends">Trends</a><a href="#accuracy">Accuracy</a>
+        <a href="#result">Why</a><a href="#accuracy">Accuracy</a>
         <a class="pill" href="#predict">Try it →</a>
       </nav>
     </div>
@@ -52,7 +52,7 @@
       <div class="modes" aria-label="Which data each part of the page uses">
         <span class="mode live"><i></i><b>Live now</b> prediction · map · risk board</span>
         <span class="mode fc"><i></i><b>Forecast</b> next hours + 7 days</span>
-        <span class="mode hist"><i></i><b>Historical 2022–2025</b> trends · training data</span>
+        <span class="mode hist"><i></i><b>Historical 2022–2025</b> model training · real data proof</span>
         <span class="mode sim"><i></i><b>Simulation</b> map stress test (+12 °C, heavy rain)</span>
       </div>
     </section>
@@ -227,16 +227,6 @@
         <h3>📊 Risk Leaderboard <small>ranked by model confidence (how sure the model is)</small></h3>
         <div id="leaderboard" class="leader-list"></div>
       </div>
-    </section>
-
-    <!-- TRENDS -->
-    <section class="wrap section" id="trends">
-      <h2>Historical Trends</h2>
-      <p class="sub">Real monthly temperature averages from 18,270 records (2022–2025) — past observations, not a forecast. Pick a city to compare.</p>
-      <div class="trend-controls">
-        <select id="trendCity"><option value="ALL">All India</option><option>Delhi</option><option>Mumbai</option><option>Chennai</option><option>Kolkata</option><option>Hyderabad</option><option>Bengaluru</option><option>Pune</option><option>Ahmedabad</option><option>Jaipur</option><option>Lucknow</option></select>
-      </div>
-      <div class="panel chart-panel"><div id="trendChart" class="chart"></div></div>
     </section>
 
     <!-- ACCURACY BREAKDOWN -->

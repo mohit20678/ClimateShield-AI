@@ -438,24 +438,6 @@ async function loadProof() {
   } catch(e) { $("proofMeta").textContent = "Data proof unavailable."; }
 }
 
-/* Feature 7: historical trend dashboard */
-async function loadTrends() {
-  const city = $("trendCity").value;
-  $("trendChart").innerHTML = '<p class="muted">Loading real data…</p>';
-  try {
-    const r = await fetch(`${API}/trends?city=${encodeURIComponent(city)}`), d = await r.json();
-    if (!r.ok) throw new Error(d.error);
-    const months = ["J","F","M","A","M","J","J","A","S","O","N","D"];
-    const maxT = Math.max(...d.months.map(m=>m.temp), 1);
-    $("trendChart").innerHTML = d.months.map((m,i) => `
-      <div class="col">
-        <span class="val">${m.temp}°</span>
-        <div class="bar-temp" style="height:${(m.temp/maxT)*80}%"></div>
-        <span class="lbl">${months[i]}</span>
-      </div>`).join("");
-  } catch(e) { $("trendChart").innerHTML = '<p class="muted">Trend data unavailable.</p>'; }
-}
-
 function animateCounters() {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Whole numbers use thousand separators (18,270), so the final value is readable.
@@ -480,7 +462,6 @@ document.addEventListener("DOMContentLoaded", () => {
   $("city").addEventListener("change", () => fetchWeather().then(d => { if (d) runPrediction(); }));
   // Before a map city is chosen, this button loads the dropdown city (Delhi by default).
   $("mapPredict").onclick = () => selectCity($("city").value || "Delhi");
-  $("trendCity").addEventListener("change", loadTrends);
   $("shareBtn").addEventListener("click", shareLink);
   $("exportBtn").addEventListener("click", exportCSV);
   $("pdfBtn").addEventListener("click", exportPDF);
@@ -495,7 +476,7 @@ document.addEventListener("DOMContentLoaded", () => {
     $("scStress").classList.add("active"); $("scCurrent").classList.remove("active");
     loadMap(); loadBoard();
   });
-  animateCounters(); loadMap(); loadTrends(); loadBoard(); loadAccuracy(); loadProof(); renderHistory();
+  animateCounters(); loadMap(); loadBoard(); loadAccuracy(); loadProof(); renderHistory();
   // Default path is automatic: real weather + prediction, no typing. Shared links keep their exact inputs.
   if (new URLSearchParams(location.search).has("temperature")) applyUrlParams();
   else autoLoad();

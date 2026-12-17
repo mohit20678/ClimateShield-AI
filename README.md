@@ -51,7 +51,7 @@ It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, win
 
 ---
 
-## 🛠️ 11 Working Features
+## 🛠️ 10 Working Features
 
 <div align="center">
 
@@ -75,12 +75,11 @@ It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, win
 | 3 | 🧠 **Explainable AI** | Shows which factor drove each prediction, with importance scores and a plain-language "Why this risk?" sentence |
 | 4 | 📦 **Supply Chain Actions** | Practical, risk-specific steps — reroute shipments, buffer stock, find alternate suppliers |
 | 5 | 🚨 **Early Warning Alerts** | Colour-coded alert banner for Low / Medium / High with clear guidance |
-| 6 | 📈 **Historical Trends** | Real monthly temperature averages from the dataset (2022–2025) |
-| 7 | 📊 **Live Risk Board** | All 10 cities' current risk, auto-refreshing every 60 seconds |
-| 8 | 🏆 **Risk Leaderboard** | Cities ranked by model confidence with animated bars |
-| 9 | 🎯 **Risk Gauge** | Animated semicircular dial that sweeps to the risk score |
-| 10 | 🕘 **Prediction History** | Last 5 predictions saved in your browser |
-| 11 | 🔗 **Share & Export** | Shareable prediction link, CSV export and PDF report |
+| 6 | 📊 **Live Risk Board** | All 10 cities' current risk, auto-refreshing every 60 seconds |
+| 7 | 🏆 **Risk Leaderboard** | Cities ranked by model confidence with animated bars |
+| 8 | 🎯 **Risk Gauge** | Animated semicircular dial that sweeps to the risk score |
+| 9 | 🕘 **Prediction History** | Last 5 predictions saved in your browser |
+| 10 | 🔗 **Share & Export** | Shareable prediction link, CSV export and PDF report |
 
 **Plus:** Model Fidelity breakdown (real per-class F1 scores) and a **Real Data Proof** section showing unmodified CSV rows and source licence.
 
@@ -106,12 +105,12 @@ It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, win
 ┌─────────────────────────────────────────────────────────────┐
 │                    BROWSER (Frontend)                       │
 │  index.html · style.css · app.js · config.js                │
-│  Hero · Prediction · Gauge · Map · Board · Trends · Proof   │
+│  Hero · Prediction · Gauge · Map · Board · Proof            │
 └──────────────────────────┬──────────────────────────────────┘
                            │  fetch('/api/...')
 ┌──────────────────────────▼──────────────────────────────────┐
 │              VERCEL Python Functions (/api)                 │
-│  predict · weather · cities · riskboard · trends · metrics  │
+│  predict · weather · cities · riskboard · metrics           │
 │  sample · health · info · options                           │
 └──────────────────────────┬──────────────────────────────────┘
                            │
@@ -152,7 +151,7 @@ It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, win
 ClimateShield-AI/
 ├── index.html              # Frontend HTML
 ├── style.css               # Signature gold/coral visual identity
-├── app.js                  # Frontend logic (all 11 features)
+├── app.js                  # Frontend logic (all 10 features)
 ├── config.js               # API base URL (/api on Vercel)
 ├── vercel.json             # Vercel functions + rewrites
 ├── api/
@@ -160,7 +159,6 @@ ClimateShield-AI/
 │   ├── weather.py          # Live Open-Meteo weather + hourly/7-day forecast
 │   ├── riskboard.py        # All 10 cities at once
 │   ├── cities.py           # Map coordinates
-│   ├── trends.py           # Historical monthly averages
 │   ├── metrics.py          # Rule-fidelity metrics on held-out data
 │   ├── sample.py           # Raw CSV rows as proof
 │   ├── health.py, info.py, options.py, shared.py

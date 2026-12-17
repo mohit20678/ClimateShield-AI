@@ -7,7 +7,6 @@
     { "source": "/api/options", "destination": "/api/options.py" },
     { "source": "/api/cities", "destination": "/api/cities.py" },
     { "source": "/api/weather", "destination": "/api/weather.py" },
-    { "source": "/api/trends", "destination": "/api/trends.py" },
     { "source": "/api/riskboard", "destination": "/api/riskboard.py" },
     { "source": "/api/metrics", "destination": "/api/metrics.py" },
     { "source": "/api/sample", "destination": "/api/sample.py" }
