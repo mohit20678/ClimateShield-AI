@@ -51,7 +51,7 @@ It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, win
 
 ---
 
-## 🛠️ 12 Working Features
+## 🛠️ 11 Working Features
 
 <div align="center">
 
@@ -74,14 +74,13 @@ It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, win
 | 2 | 🗺️ **Interactive India Map** | Glowing neon map with real geographic outline, state divisions, radar sweep and risk-coloured clickable city markers |
 | 3 | 🧠 **Explainable AI** | Shows which factor drove each prediction, with importance scores and a plain-language "Why this risk?" sentence |
 | 4 | 📦 **Supply Chain Actions** | Practical, risk-specific steps — reroute shipments, buffer stock, find alternate suppliers |
-| 5 | 🔮 **What-if Simulator** | See how risk changes as temperature rises (Low → Medium → High) |
-| 6 | 🚨 **Early Warning Alerts** | Colour-coded alert banner for Low / Medium / High with clear guidance |
-| 7 | 📈 **Historical Trends** | Real monthly temperature & rainfall averages from the dataset |
-| 8 | 📊 **Live Risk Board** | All 10 cities' current risk, auto-refreshing every 60 seconds |
-| 9 | 🏆 **Risk Leaderboard** | Cities ranked by model confidence with animated bars |
-| 10 | 🎯 **Risk Gauge** | Animated semicircular dial that sweeps to the risk score |
-| 11 | 🕘 **Prediction History** | Last 5 predictions saved in your browser |
-| 12 | 🔗 **Share & Export** | Copy a shareable prediction link + download results as CSV |
+| 5 | 🚨 **Early Warning Alerts** | Colour-coded alert banner for Low / Medium / High with clear guidance |
+| 6 | 📈 **Historical Trends** | Real monthly temperature averages from the dataset (2022–2025) |
+| 7 | 📊 **Live Risk Board** | All 10 cities' current risk, auto-refreshing every 60 seconds |
+| 8 | 🏆 **Risk Leaderboard** | Cities ranked by model confidence with animated bars |
+| 9 | 🎯 **Risk Gauge** | Animated semicircular dial that sweeps to the risk score |
+| 10 | 🕘 **Prediction History** | Last 5 predictions saved in your browser |
+| 11 | 🔗 **Share & Export** | Shareable prediction link, CSV export and PDF report |
 
 **Plus:** Model Fidelity breakdown (real per-class F1 scores) and a **Real Data Proof** section showing unmodified CSV rows and source licence.
 
@@ -153,11 +152,11 @@ It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, win
 ClimateShield-AI/
 ├── index.html              # Frontend HTML
 ├── style.css               # Signature gold/coral visual identity
-├── app.js                  # Frontend logic (all 12 features)
+├── app.js                  # Frontend logic (all 11 features)
 ├── config.js               # API base URL (/api on Vercel)
 ├── vercel.json             # Vercel functions + rewrites
 ├── api/
-│   ├── predict.py          # Risk prediction + explanation + what-if
+│   ├── predict.py          # Risk prediction + explanation + actions + alerts
 │   ├── weather.py          # Live Open-Meteo weather + hourly/7-day forecast
 │   ├── riskboard.py        # All 10 cities at once
 │   ├── cities.py           # Map coordinates

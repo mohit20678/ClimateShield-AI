@@ -55,7 +55,6 @@ function currentInputs() {
     season: live.season,
     region: live.region,
     city: $("city").value,
-    whatif: true,               // still returns the automatic what-if ramp
   };
 }
 
@@ -132,7 +131,7 @@ async function autoLoad() {
   $("out").hidden = true;
 }
 
-/* Features 3,4,5,6: prediction + explainability + actions + what-if + alert */
+/* Features 3,4,5,6: prediction + explainability + actions + alert */
 async function runPrediction(e) {
   if (e) e.preventDefault();
   $("err").textContent = "";
@@ -215,14 +214,6 @@ function showResult(d) {
       <div class="bar"><i style="width:${f.importance}%"></i></div>
       <small>${f.importance}% importance · ${f.status}</small></div>`;
   }).join("");
-
-  // Feature 5: what-if simulator
-  if (d.whatif) {
-    $("whatifBox").hidden = false;
-    $("scenarioGrid").innerHTML = d.whatif.map(s => `
-      <div class="${s.risk === "high" ? "hi" : ""}"><b>${s.temperature}°C</b>
-      ${s.risk.toUpperCase()} risk<br><small>P(high) = ${Math.round(s.high_prob*100)}%</small></div>`).join("");
-  }
 }
 
 async function getJSON(url, tries = 2) {
@@ -285,7 +276,7 @@ async function loadMap() {
     if (!board) $("mapInfo").textContent = "Live risk colours unavailable right now — pick a city to load its weather.";
     if ($("scNote")) $("scNote").textContent = scenario === "stress"
       ? "STRESS TEST — real weather +12°C and 6× rainfall. This is a scenario, not a current observation."
-      : "Showing real current conditions from Open-Meteo.";
+      : "Showing real current conditions from Open-Meteo — the stress test adds +12 °C and heavier rain, a labelled scenario, not today's weather.";
   } catch(e) { $("mapInfo").textContent = "Map data unavailable."; }
 }
 
@@ -355,8 +346,6 @@ function exportCSV() {
   ["temperature","humidity","rainfall","co2_level","wind_speed","season","region"].forEach(k =>
     csv += `input,${k},${v[k]},,\n`);
   csv += `result,risk,${$("risk").textContent},${$("risk").textContent},${$("conf").textContent}\n`;
-  const rows = [...document.querySelectorAll("#scenarioGrid>div")];
-  rows.forEach(r => csv += `whatif,${r.innerText.replace(/\n/g," ")},,,\n`);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv"}));
   a.download = "climateshield_prediction.csv"; a.click();

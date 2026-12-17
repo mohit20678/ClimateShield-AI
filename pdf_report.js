@@ -118,20 +118,6 @@
         y += 22;
       });
 
-      // ---------- WHAT-IF ----------
-      y += 12;
-      doc.setFont("helvetica", "bold"); doc.setFontSize(12); rgb(doc, INK);
-      doc.text("What-if scenarios (temperature)", M, y);
-      y += 6; fill(doc, GOLD); doc.rect(M, y, 28, 2, "F"); y += 18;
-
-      const scenarioEls = document.querySelectorAll("#scenarioGrid > div");
-      scenarioEls.forEach(el => {
-        let t = clean(el).split("\n").join("   |   ").slice(0, 95);
-        doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); rgb(doc, [70, 82, 96]);
-        doc.text(t, M + 10, y);
-        y += 15;
-      });
-
       // ---------- FOOTER ----------
       draw(doc, LINE); doc.line(M, 762, W - M, 762);
       doc.setFont("helvetica", "normal"); doc.setFontSize(7); rgb(doc, MUTED);

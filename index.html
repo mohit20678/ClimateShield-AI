@@ -39,12 +39,28 @@
         <div><b data-count="100" data-dec="0">100</b><span>% rule fidelity</span></div>
       </div>
       <div class="hero-actions"><a href="#predict" class="btn primary">Run prediction</a><a href="#map" class="btn ghost">Explore map</a></div>
+      <p class="hero-note">No setup, no typing — the page loads real weather and runs the risk model by itself.</p>
+    </section>
+
+    <!-- HOW TO USE (self-explanatory guide) -->
+    <section class="wrap how" id="how" aria-label="How to use this page">
+      <div class="how-strip">
+        <div><b>1</b><span>Pick a place</span><small>Choose any major city or Indian state — its live weather is fetched automatically.</small></div>
+        <div><b>2</b><span>Read the risk</span><small>Low / Medium / High label, a 0–100 risk score (how severe) and confidence (how sure the model is).</small></div>
+        <div><b>3</b><span>See why &amp; what to do</span><small>Top drivers, supply-chain actions, an alert and a 7-day forecast — all on this page.</small></div>
+      </div>
+      <div class="modes" aria-label="Which data each part of the page uses">
+        <span class="mode live"><i></i><b>Live now</b> prediction · map · risk board</span>
+        <span class="mode fc"><i></i><b>Forecast</b> next hours + 7 days</span>
+        <span class="mode hist"><i></i><b>Historical 2022–2025</b> trends · training data</span>
+        <span class="mode sim"><i></i><b>Simulation</b> map stress test (+12 °C, heavy rain)</span>
+      </div>
     </section>
 
     <!-- PREDICT + ALERT -->
     <section class="wrap section" id="predict">
       <h2>Live Prediction</h2>
-      <p class="sub">Fully automatic: live weather is fetched and the risk model runs on load — no manual input required.</p>
+      <p class="sub">Fully automatic: live weather is fetched and the risk model runs on load — no manual input required. Change the place and it updates by itself.</p>
       <div id="alertBox" class="alert hidden"></div>
       <div class="predict-grid">
         <form class="panel" id="form">
@@ -97,6 +113,7 @@
             </div>
             <div class="risk" id="risk" aria-live="polite">—</div>
             <div class="confidence"><span id="conf">0%</span> confidence</div>
+            <small class="result-help">Risk score (0–100) = how severe the conditions are.<br>Confidence = how sure the model is about its Low / Medium / High label.</small>
             <!-- Why this risk -->
             <div class="reason-card" id="reasonCard"><span class="eyebrow">Why this risk?</span><p id="reasonText">—</p></div>
             <div class="bars" id="bars"></div>
@@ -115,18 +132,14 @@
       <!-- Supply chain actions -->
       <div class="actions-box" id="actionsBox" hidden>
         <h3>📦 Supply Chain Actions</h3>
+        <p class="mini-help">Practical steps for this risk level, based on the drivers behind it.</p>
         <div class="action-grid" id="actionGrid"></div>
-      </div>
-
-      <!-- What-if simulator -->
-      <div class="whatif" id="whatifBox" hidden>
-        <h3>🔮 What-if Simulator <small>temperature scenarios</small></h3>
-        <div class="scenario-grid" id="scenarioGrid"></div>
       </div>
 
       <!-- Explainable AI -->
       <div class="explain" id="explainBox" hidden>
         <h3>🧠 Explainable AI <small>why this risk?</small></h3>
+        <p class="mini-help">Each card is one of the seven inputs the model uses. The bar shows how much it pushed this prediction.</p>
         <div class="factor-grid" id="factorGrid"></div>
       </div>
 
@@ -148,12 +161,12 @@
     <!-- MAP -->
     <section class="wrap section" id="map">
       <h2>Explore India</h2>
-      <p class="sub">Click a city to load its real weather and predict.</p>
+      <p class="sub">Click a city marker or pick a city on the right to load its real weather and predict. Dot colour = current risk (legend under the map).</p>
       <div class="scenario-toggle">
         <button id="scCurrent" class="active">☀️ Current weather</button>
         <button id="scStress">🌡️ Stress test (+12°C, heavy rain)</button>
       </div>
-      <p class="scenario-note" id="scNote">Showing real current conditions from Open-Meteo.</p>
+      <p class="scenario-note" id="scNote">Showing real current conditions from Open-Meteo. The stress test adds +12 °C and heavier rain — a labelled scenario, not today's weather.</p>
       <div class="map-grid">
         <div class="panel map-panel">
           <svg viewBox="0 0 100 100" class="india" id="indiaMap" aria-label="Map of India">
@@ -206,12 +219,12 @@
     <!-- LIVE RISK BOARD -->
     <section class="wrap section" id="board">
       <h2>Live Risk Board</h2>
-      <p class="sub">All 10 cities · real weather right now · auto-refreshes every 60s.</p>
+      <p class="sub">All 10 cities · real weather right now · auto-refreshes every 60s. Click a card to predict that city.</p>
       <div class="board-head"><span id="boardTime" class="muted"></span><button class="btn ghost small" id="boardRefresh">↻ Refresh now</button></div>
       <div class="panel board-panel"><div id="boardGrid" class="board-grid"><p class="muted">Loading live risk for all cities…</p></div></div>
       <!-- Animated risk leaderboard -->
       <div class="panel leaderboard">
-        <h3>📊 Risk Leaderboard <small>ranked by model confidence</small></h3>
+        <h3>📊 Risk Leaderboard <small>ranked by model confidence (how sure the model is)</small></h3>
         <div id="leaderboard" class="leader-list"></div>
       </div>
     </section>
@@ -219,7 +232,7 @@
     <!-- TRENDS -->
     <section class="wrap section" id="trends">
       <h2>Historical Trends</h2>
-      <p class="sub">Real monthly averages from 18,270 records (2022–2025).</p>
+      <p class="sub">Real monthly temperature averages from 18,270 records (2022–2025) — past observations, not a forecast. Pick a city to compare.</p>
       <div class="trend-controls">
         <select id="trendCity"><option value="ALL">All India</option><option>Delhi</option><option>Mumbai</option><option>Chennai</option><option>Kolkata</option><option>Hyderabad</option><option>Bengaluru</option><option>Pune</option><option>Ahmedabad</option><option>Jaipur</option><option>Lucknow</option></select>
       </div>
@@ -229,7 +242,7 @@
     <!-- ACCURACY BREAKDOWN -->
     <section class="wrap section" id="accuracy">
       <h2>Model Fidelity</h2>
-      <p class="sub">How closely the model reproduces the documented rule, measured on held-out real data. Not a claim — a calculation.</p>
+      <p class="sub">Rule fidelity = how often the model's answer matches the documented risk rule on real records it never saw during training. Measured on 3,654 held-out records — a calculation, not a claim.</p>
       <div class="acc-grid">
         <div class="panel"><div class="acc-big" id="accBig">—</div><p class="muted" id="accDetail"></p></div>
         <div class="panel"><div id="accClasses" class="acc-classes"></div></div>

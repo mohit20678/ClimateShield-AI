@@ -1,4 +1,4 @@
-"""Features 3,4,5,6: Prediction + Explainable AI + Supply Chain Actions + What-if + Alerts."""
+"""Features 3,4,6: Prediction + Explainable AI + Supply Chain Actions + Alerts."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import json
@@ -133,19 +133,6 @@ class handler(BaseHandler):
                     "city": d.get("city", ""),
                 },
             }
-
-            # Feature 5: What-if simulator - temperature scenarios (top driver)
-            if d.get("whatif"):
-                scenarios = []
-                base = d["temperature"]
-                for shift in (-5, 0, 5, 12):
-                    v = dict(d)
-                    v["temperature"] = round(base + shift, 1)
-                    p, pr = predict_one(v)
-                    scenarios.append({"temperature": v["temperature"],
-                                      "risk": risk_label(p),
-                                      "high_prob": round(float(pr[list(labels).index("high")]), 4)})
-                result["whatif"] = scenarios
 
             reply(self, 200, result)
         except Exception as e:
