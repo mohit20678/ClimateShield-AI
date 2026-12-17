@@ -387,16 +387,6 @@ async function loadBoard(force = false) {
         <div class="wx">${Math.round(c.confidence*100)}% confidence</div>
         <div class="wx">${c.source || "Open-Meteo live"} · ${fmtStamp(c.observed_at)}</div>
       </div>`).join("");
-    // Animated leaderboard (highest confidence first)
-    $("leaderboard").innerHTML = d.cities.map((c, i) => `
-      <div class="leader-row">
-        <span class="leader-rank">${String(i+1).padStart(2,'0')}</span>
-        <span class="leader-name">${c.city}</span>
-        <div class="leader-bar"><i class="${c.risk}" data-w="${Math.round(c.confidence*100)}"></i></div>
-        <span class="leader-val">${Math.round(c.confidence*100)}</span>
-      </div>`).join("");
-    requestAnimationFrame(() => document.querySelectorAll("#leaderboard .leader-bar i").forEach(el =>
-      el.style.width = el.dataset.w + "%"));
     $("boardGrid").querySelectorAll(".board-card").forEach(el =>
       el.addEventListener("click", () => { selectCity(el.dataset.city);
         document.getElementById("predict").scrollIntoView({behavior:"smooth"}); }));

@@ -51,7 +51,7 @@ It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, win
 
 ---
 
-## 🛠️ 10 Working Features
+## 🛠️ 9 Working Features
 
 <div align="center">
 
@@ -76,10 +76,9 @@ It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, win
 | 4 | 📦 **Supply Chain Actions** | Practical, risk-specific steps — reroute shipments, buffer stock, find alternate suppliers |
 | 5 | 🚨 **Early Warning Alerts** | Colour-coded alert banner for Low / Medium / High with clear guidance |
 | 6 | 📊 **Live Risk Board** | All 10 cities' current risk, auto-refreshing every 60 seconds |
-| 7 | 🏆 **Risk Leaderboard** | Cities ranked by model confidence with animated bars |
-| 8 | 🎯 **Risk Gauge** | Animated semicircular dial that sweeps to the risk score |
-| 9 | 🕘 **Prediction History** | Last 5 predictions saved in your browser |
-| 10 | 🔗 **Share & Export** | Shareable prediction link, CSV export and PDF report |
+| 7 | 🎯 **Risk Gauge** | Animated semicircular dial that sweeps to the risk score |
+| 8 | 🕘 **Prediction History** | Last 5 predictions saved in your browser |
+| 9 | 🔗 **Share & Export** | Shareable prediction link, CSV export and PDF report |
 
 **Plus:** Model Fidelity breakdown (real per-class F1 scores) and a **Real Data Proof** section showing unmodified CSV rows and source licence.
 
@@ -151,7 +150,7 @@ It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, win
 ClimateShield-AI/
 ├── index.html              # Frontend HTML
 ├── style.css               # Signature gold/coral visual identity
-├── app.js                  # Frontend logic (all 10 features)
+├── app.js                  # Frontend logic (all 9 features)
 ├── config.js               # API base URL (/api on Vercel)
 ├── vercel.json             # Vercel functions + rewrites
 ├── api/
