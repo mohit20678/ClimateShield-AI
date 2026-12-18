@@ -10,10 +10,14 @@ cached for 250 seconds in memory and 270 seconds at the Vercel edge, so the
 page can refresh itself every 5 minutes and still receive fresh data, while
 repeat visitors inside that window are served from cache.
 
+A manual "Refresh now" click sends &fresh=1. That skips both caches, performs
+one new Visual Crossing request (1 record) and is returned with "no-store" so
+the edge never keeps it; the fresh result also replaces the cached copy.
+
 "Right now" temperature is estimated for the exact current local time by
 blending the surrounding hourly readings. The latest reading time from Visual
 Crossing stays in current.observed_*, and the place-local time of this refresh
-is returned in current.updated_*.
+(with seconds) is returned in current.updated_*.
 """
 import gzip
 import json
@@ -38,6 +42,7 @@ REFRESH_SECONDS = 300           # the page refreshes itself every 5 minutes
 CACHE_TTL = 250                 # in-memory cache, slightly under the refresh window
 EDGE_CACHE_SECONDS = 270        # Vercel edge cache, also under the refresh window
 CACHE_HEADER = "public, max-age=0, s-maxage=%d" % EDGE_CACHE_SECONDS
+FRESH_HEADER = "no-store"       # manual ?fresh=1 refreshes are never cached at the edge
 CACHE_MAX = 128
 MAX_PLACE_LENGTH = 100
 
@@ -207,6 +212,13 @@ def _clock_label(moment):
     return f"{hour12}:{moment.minute:02d} {suffix}"
 
 
+def _clock_label_seconds(moment):
+    """Exact clock time including seconds (used for 'Updated ... local time')."""
+    hour12 = moment.hour % 12 or 12
+    suffix = "AM" if moment.hour < 12 else "PM"
+    return f"{hour12}:{moment.minute:02d}:{moment.second:02d} {suffix}"
+
+
 def _day_label(day, base_day):
     if day == base_day:
         return "Today"
@@ -312,7 +324,7 @@ def build_forecast(query, is_coords=False):
     offset_seconds = int(round(num(data.get("tzoffset"), 0.0) * 3600))
     local_tz = timezone(timedelta(seconds=offset_seconds))
     local_now = now_utc.astimezone(local_tz).replace(tzinfo=None)   # place's wall clock
-    refreshed_at = local_now.replace(second=0, microsecond=0)
+    refreshed_at = local_now.replace(microsecond=0)
 
     # The forecast list should start with the place's local today; skip any
     # earlier day block just in case the API returns one near midnight.
@@ -340,7 +352,7 @@ def build_forecast(query, is_coords=False):
                 hours_raw.append((hour_dt, h))
     hours_raw.sort(key=lambda pair: pair[0])
 
-    start_hour = refreshed_at.replace(minute=0)
+    start_hour = refreshed_at.replace(minute=0, second=0)
     hourly = []
     hourly_risks = []
     for hour_dt, h in hours_raw:
@@ -451,10 +463,10 @@ def build_forecast(query, is_coords=False):
     wind_dir_now = num(current_raw.get("winddir"))
     now_risk = assess_risk(now_temp, precip_now, _wind_for_risk(wind_speed_now, wind_gust_now), humidity)
 
-    updated_label = _clock_label(refreshed_at)
+    updated_label = _clock_label_seconds(refreshed_at)
     observed_label = _clock_label(observed_at_place) if observed_at_place else ""
     current = {
-        "updated_at": refreshed_at.isoformat(timespec="minutes"),
+        "updated_at": refreshed_at.isoformat(timespec="seconds"),
         "updated_label": updated_label,
         "updated_full": f"{refreshed_at.strftime('%d %b')}, {updated_label}",
         "observed_at": observed_at_place.isoformat(timespec="minutes") if observed_at_place else None,
@@ -584,20 +596,30 @@ def _cache_set(key, payload):
     _cache[key] = (time.time() + CACHE_TTL, payload)
 
 
+def _wants_fresh(query_string):
+    """True when the caller asked for a manual refresh (?fresh=1)."""
+    params = urllib.parse.parse_qs(query_string or "")
+    return (params.get("fresh") or [""])[0].strip().lower() in ("1", "true", "yes")
+
+
 def handle_request(query_string):
     """Return (status_code, payload, cache_control) for a GET /api/weather call."""
     try:
+        fresh = _wants_fresh(query_string)
         query, is_coords, cache_key = parse_query(query_string)
-        cached = _cache_get(cache_key)
-        if cached is not None:
-            out = dict(cached)
-            out["cached"] = True
-            return 200, out, CACHE_HEADER
+        if not fresh:
+            cached = _cache_get(cache_key)
+            if cached is not None:
+                out = dict(cached)
+                out["cached"] = True
+                return 200, out, CACHE_HEADER
+        # Manual refresh (or a cache miss): ask Visual Crossing right now.
         payload = build_forecast(query, is_coords)
         _cache_set(cache_key, payload)
         out = dict(payload)
         out["cached"] = False
-        return 200, out, CACHE_HEADER
+        # A manual refresh is never stored at the edge, so every click gets a new build.
+        return 200, out, (FRESH_HEADER if fresh else CACHE_HEADER)
     except WeatherError as exc:
         return exc.status, {"error": exc.message}, "no-store"
     except Exception:

@@ -629,10 +629,12 @@ function setStatus(text) {
 /* ------------------------------------------------------------------ */
 /* Loading data                                                        */
 /* ------------------------------------------------------------------ */
-function requestUrl(query) {
+function requestUrl(query, opts = {}) {
   const params = new URLSearchParams();
   if (query.place) params.set("place", query.place);
   else { params.set("lat", query.lat); params.set("lon", query.lon); }
+  // fresh=1 tells the server to skip both caches (manual "Refresh now" click).
+  if (opts.fresh) params.set("fresh", "1");
   return `${API}/weather?${params.toString()}`;
 }
 
@@ -672,7 +674,7 @@ async function load(query, opts = {}) {
   }
 
   try {
-    const response = await fetch(requestUrl(query), {
+    const response = await fetch(requestUrl(query, { fresh: !!opts.fresh }), {
       signal: controller.signal,
       cache: "no-store",
       headers: { Accept: "application/json" },
@@ -702,6 +704,7 @@ async function load(query, opts = {}) {
     const name = (data.place && data.place.name) || label;
     const updated = data.current.updated_label || data.current.observed_label || "";
     setStatus(
+      (opts.manual ? "Refreshed just now. " : "") +
       (opts.note ? opts.note + " " : "") +
       `Showing live weather for ${name} · updated ${updated} local time. Auto-updates every ${refreshMinutes()} minutes.`
     );
@@ -759,6 +762,13 @@ function clearRefreshTimer() {
 function updateRefreshLabel() {
   const line = $("refreshLine");
   const text = $("refreshText");
+  const btn = $("refreshBtn");
+  const btnText = $("refreshBtnText");
+  if (btn) {
+    btn.disabled = refreshing || !lastQuery;
+    btn.classList.toggle("spinning", refreshing);
+    if (btnText) btnText.textContent = refreshing ? "Refreshing…" : "Refresh now";
+  }
   if (!line || !text) return;
   line.classList.toggle("updating", refreshing);
   if (refreshing) {
@@ -799,6 +809,14 @@ function onRefreshDue() {
   }
   const silent = !$("dashboard").hidden && !!latestData;
   load(lastQuery, { silent });
+}
+
+function manualRefresh() {
+  // "Refresh now": ask the server for a brand-new Visual Crossing lookup
+  // (fresh=1 skips both caches), update the shown place in place and reset the timer.
+  if (!lastQuery || currentRequest) return;
+  const silent = !$("dashboard").hidden && !!latestData;
+  load(lastQuery, { silent, fresh: true, manual: true });
 }
 
 /* ------------------------------------------------------------------ */
@@ -949,6 +967,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   $("locBtn").addEventListener("click", useMyLocation);
+  $("refreshBtn").addEventListener("click", manualRefresh);
 
   $("retryBtn").addEventListener("click", () => {
     userActionCount += 1;

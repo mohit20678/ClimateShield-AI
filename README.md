@@ -25,8 +25,9 @@
 |---|---|
 | **Auto-location on open** | With no place in the URL, the page asks the browser for the visitor's current location first and shows “Your location”. If location is blocked or unanswered, it falls back to the default place with a short note; a late “Allow” still switches to the visitor's location unless they already searched. `?place=...` or `?lat=..&lon=..` in the URL skips the location request. |
 | **Search** | Type any village, town, city or address, tap a quick-pick chip, or use the “Use my location” button. The selected place is saved in the URL so you can share or bookmark it. |
-| **Current weather** | Big temperature, condition icon, feels-like, today's high/low, humidity, rain chance, wind speed and direction, gusts, clouds, pressure, UV, visibility, sunrise and sunset. Shows **“Updated &lt;place-local time&gt; local time”** for the latest refresh and a live countdown (“Auto-updates every 5 minutes · next update in m:ss”). |
+| **Current weather** | Big temperature, condition icon, feels-like, today's high/low, humidity, rain chance, wind speed and direction, gusts, clouds, pressure, UV, visibility, sunrise and sunset. Shows **“Updated 12:22:08 PM local time”** (exact place-local time of the latest refresh, with seconds) and a live countdown (“Auto-updates every 5 minutes · next update in m:ss”). |
 | **Auto-refresh** | Every 5 minutes the page silently fetches fresh data for the selected place (no blank screen, no scroll jump, no replayed animations), pauses while the tab is hidden and catches up when it is visible again. If a refresh fails, the last good weather stays on screen with a soft note and it retries 5 minutes later. |
+| **Refresh now button** | Next to the countdown, **Refresh now** fetches a brand-new reading immediately. It sends `&fresh=1`, which skips both the server and edge caches (1 Visual Crossing record), shows “Refreshing…” with a spinning icon while loading, moves “Updated … local time” to the current place-local clock time, restarts the 5-minute countdown, and works for whatever place is shown (searched, chip, or “Your location”). If it fails, the last data stays on screen and the button becomes clickable again. |
 | **Next 24 hours** | An interactive SVG temperature curve with rain-chance bars, risk-coloured dots, plus a scrollable 24-hour strip. |
 | **7-day forecast** | Seven daily cards with icon, condition, high/low, rain chance, wind and a temperature range bar. |
 | **Future risk** | An alert banner, a **Next 24 hours** card, a **Next 7 days** card and seven day-by-day risk cards. Each card gives a plain reason and one practical action. |
@@ -36,7 +37,7 @@ The footer source line reads **“Weather data provided by Visual Crossing Weath
 
 ### Why “right now” is not always the top of the hour
 
-Visual Crossing's `currentConditions` reading is hourly-based (for example 11:30 when the clock says 11:52), so showing it directly looks up to an hour old. The server therefore computes the **place-local time from the server clock and the forecast's UTC offset**, then linearly blends the two hourly records around that moment (the hour at/before now and the next hour) for the “right now” temperature and feels-like. The Visual Crossing reading is still shown as **“Latest reading &lt;time&gt;”**, and the card's **“Updated &lt;time&gt; local time”** is the exact place-local time of that refresh.
+Visual Crossing's `currentConditions` reading is hourly-based (for example 11:30 when the clock says 11:52), so showing it directly looks up to an hour old. The server therefore computes the **place-local time from the server clock and the forecast's UTC offset**, then linearly blends the two hourly records around that moment (the hour at/before now and the next hour) for the “right now” temperature and feels-like. The Visual Crossing reading is still shown as **“Latest reading &lt;time&gt;”**, and the card's **“Updated &lt;h:mm:ss AM/PM&gt; local time”** is the exact place-local time of that refresh (auto or manual), so clicking **Refresh now** immediately shows the ongoing local time.
 
 ---
 
@@ -61,9 +62,11 @@ It returns `currentConditions`, 8 forecast days (the page uses the first 7) and 
 
 **Cache aligned to the 5-minute refresh:** results are cached in memory for **250 seconds** and at the Vercel edge for **270 seconds** (`Cache-Control: public, max-age=0, s-maxage=270`, no long `stale-while-revalidate`), so a page refreshing every 5 minutes receives genuinely newer data instead of the previous hour's copy, while repeated calls inside that window are served from cache without spending extra records. Errors (bad place, missing key, service down) are never cached.
 
+**Manual refresh (`&fresh=1`):** the **Refresh now** button adds `fresh=1`. The server skips the in-memory cache, makes one new Visual Crossing request (1 record), replaces the cached copy with the fresh result and replies with `Cache-Control: no-store` so the Vercel edge never stores that URL. Every click therefore shows the current place-local time and temperature, not a cached copy.
+
 **Quota math (free plan: 1,000 records/day and 30,000 records/month):**
 
-- 1 refresh = 1 record. One place left open all day: 288 records/day ≈ **8,640 records/month**.
+- 1 refresh = 1 record. One place left open all day: 288 records/day ≈ **8,640 records/month**. Each **Refresh now** click also costs exactly 1 record (it is a fresh lookup, so it updates the time to the current minute/second).
 - Both caps are hit at about the same point: **3 places** refreshing every 5 minutes around the clock use 864 records/day and 25,920 records/month (3 × 288 = 864 < 1,000; 3 × 8,640 = 25,920 < 30,000). A 4th always-on place would go over both limits, so 3 is the safe planning number.
 - The page pauses its timer while the tab is hidden, and several visitors viewing the same place within ~4.5 minutes share one record through the cache.
 
@@ -97,12 +100,14 @@ Future risk is **not produced by a trained model or a historical dataset**. It i
 
 or `GET /api/weather?lat=17.5890&lon=78.4480`
 
+Add `&fresh=1` to any of these for a manual refresh that skips both caches and returns `Cache-Control: no-store` (used by the **Refresh now** button). Without it, responses use the 250 s / 270 s cache described above.
+
 Returns JSON with:
 
 | Key | Contents |
 |---|---|
 | `place` | Resolved name, query, latitude, longitude, timezone |
-| `current` | `updated_at` / `updated_label` / `updated_full` (place-local time of this refresh), `observed_at` / `observed_label` / `observed_full` (time of Visual Crossing's latest reading), `temperature` (blended for the exact local now; `temperature_source` says `hourly_interpolation` or `latest_reading`), `latest_reading` (unblended reading), feels-like, humidity, rain chance, wind, gusts, clouds, pressure, UV, visibility, sunrise/sunset, today's high/low and `risk` for right now |
+| `current` | `updated_at` / `updated_label` / `updated_full` (place-local time of this refresh, including seconds, e.g. `12:22:08 PM`), `observed_at` / `observed_label` / `observed_full` (time of Visual Crossing's latest reading), `temperature` (blended for the exact local now; `temperature_source` says `hourly_interpolation` or `latest_reading`), `latest_reading` (unblended reading), feels-like, humidity, rain chance, wind, gusts, clouds, pressure, UV, visibility, sunrise/sunset, today's high/low and `risk` for right now |
 | `hourly` | Up to 24 upcoming hourly records (place-local time labels, rain chance, wind, risk level) |
 | `daily` | 7 daily records, each with its own `risk` object |
 | `risk.next_24h` | Worst hour in the next 24 hours: level, score, reasons, action, peak time |
@@ -133,13 +138,13 @@ Only two Python files live in `api/` (well under the Vercel Hobby limit of 12 fu
 ClimateShield_Vercel/
 ├── index.html            # Page structure: search, weather, hourly, 7-day, risk, rules
 ├── style.css             # Visual identity, responsive layout, motion, reduced-motion support
-├── app.js                # Auto-location on open, 5-min silent auto-refresh, renders cards + SVG chart, search/location chips
+├── app.js                # Auto-location on open, 5-min silent auto-refresh, Refresh now button, renders cards + SVG chart, search/location chips
 ├── config.js             # window.API_URL = "/api"
 ├── vercel.json           # Routes /api/weather -> api/weather.py
 ├── .env.example          # Shows VISUAL_CROSSING_API_KEY= (no real key)
 ├── .gitignore            # Ignores .env, .env.*, __pycache__
 └── api/
-    ├── weather.py        # Visual Crossing fetch (1 request), 250 s cache, "now" temperature blend, payload builder, error handling
+    ├── weather.py        # Visual Crossing fetch (1 request), 250 s cache + fresh=1 bypass, "now" temperature blend, payload builder, error handling
     ├── shared.py         # Rule engine, attribution constants, JSON/CORS reply helpers
     └── requirements.txt  # Empty: standard library only
 ```
