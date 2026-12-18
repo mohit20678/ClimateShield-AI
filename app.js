@@ -911,9 +911,20 @@ function useMyLocation() {
       btn.disabled = false;
       btn.innerHTML = original;
       const code = err && err.code;
-      if (code === 1) setStatus("Location permission was blocked. Search for your village, town or city instead.");
-      else if (code === 3) setStatus("Finding your location took too long. Please try again or search instead.");
-      else setStatus("Your location is not available right now. Search for your village, town or city instead.");
+      let message;
+      if (code === 1) message = "Location permission was blocked. Search for your village, town or city instead.";
+      else if (code === 3) message = "Finding your location took too long. Please try again or search instead.";
+      else message = "Your location is not available right now. Search for your village, town or city instead.";
+      if (!lastQuery && !latestData) {
+        // Nothing on screen yet (e.g. the button was clicked while the first
+        // location prompt was still open): never leave the page stuck loading.
+        loadDefaultPlace(
+          "Location is not available, so here is the default place. Search for your village, town or city.",
+          "Loading live weather…"
+        );
+      } else {
+        setStatus(message);
+      }
     },
     { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
   );
