@@ -4,7 +4,7 @@
 
 ### **Live Weather & Future Supply-Chain Risk — for any village, town or city**
 
-**Search a place → see today's weather, a 24-hour curve, a 7-day forecast and a simple risk check for the next 24 hours and next 7 days.**
+**Open the page → it finds your current location, shows today's weather, a 24-hour curve, a 7-day forecast and a simple risk check, and updates itself every 5 minutes. You can also search any place.**
 
 [![Live Site](https://img.shields.io/badge/●%20LIVE-Vercel-000000?style=for-the-badge&logo=vercel)](https://climateshield-ai-app.vercel.app/)
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
@@ -23,14 +23,20 @@
 
 | Section | What you get |
 |---|---|
-| **Search** | Type any village, town, city or address, tap a quick-pick chip, or use your current location. The selected place is saved in the URL (`?place=...`) so you can share or bookmark it. |
-| **Current weather** | Big temperature, condition icon, feels-like, today's high/low, humidity, rain chance, wind speed and direction, gusts, clouds, pressure, UV, visibility, sunrise and sunset. |
+| **Auto-location on open** | With no place in the URL, the page asks the browser for the visitor's current location first and shows “Your location”. If location is blocked or unanswered, it falls back to the default place with a short note; a late “Allow” still switches to the visitor's location unless they already searched. `?place=...` or `?lat=..&lon=..` in the URL skips the location request. |
+| **Search** | Type any village, town, city or address, tap a quick-pick chip, or use the “Use my location” button. The selected place is saved in the URL so you can share or bookmark it. |
+| **Current weather** | Big temperature, condition icon, feels-like, today's high/low, humidity, rain chance, wind speed and direction, gusts, clouds, pressure, UV, visibility, sunrise and sunset. Shows **“Updated &lt;place-local time&gt; local time”** for the latest refresh and a live countdown (“Auto-updates every 5 minutes · next update in m:ss”). |
+| **Auto-refresh** | Every 5 minutes the page silently fetches fresh data for the selected place (no blank screen, no scroll jump, no replayed animations), pauses while the tab is hidden and catches up when it is visible again. If a refresh fails, the last good weather stays on screen with a soft note and it retries 5 minutes later. |
 | **Next 24 hours** | An interactive SVG temperature curve with rain-chance bars, risk-coloured dots, plus a scrollable 24-hour strip. |
 | **7-day forecast** | Seven daily cards with icon, condition, high/low, rain chance, wind and a temperature range bar. |
 | **Future risk** | An alert banner, a **Next 24 hours** card, a **Next 7 days** card and seven day-by-day risk cards. Each card gives a plain reason and one practical action. |
 | **How risk works** | The full rule table is shown on the page so anyone can check the result by hand. |
 
-Every section shows the source line **“Weather data provided by Visual Crossing Weather”** linked to Visual Crossing, plus when the data was fetched, observed and cached.
+The footer source line reads **“Weather data provided by Visual Crossing Weather”** linked to Visual Crossing, followed by the latest reading time from Visual Crossing, a note when the “right now” temperature is blended with the hourly forecast, and the auto-update interval.
+
+### Why “right now” is not always the top of the hour
+
+Visual Crossing's `currentConditions` reading is hourly-based (for example 11:30 when the clock says 11:52), so showing it directly looks up to an hour old. The server therefore computes the **place-local time from the server clock and the forecast's UTC offset**, then linearly blends the two hourly records around that moment (the hour at/before now and the next hour) for the “right now” temperature and feels-like. The Visual Crossing reading is still shown as **“Latest reading &lt;time&gt;”**, and the card's **“Updated &lt;time&gt; local time”** is the exact place-local time of that refresh.
 
 ---
 
@@ -47,12 +53,19 @@ The API key is stored **only on the server** as the `VISUAL_CROSSING_API_KEY` en
 
 ### Staying inside the free plan
 
-For each fresh place the server makes two Visual Crossing requests:
+Each fresh lookup makes **one** Visual Crossing request:
 
-1. **Current + daily forecast:** current conditions plus daily forecast records in one request (the page shows the first 7 days).
-2. **Hourly records:** 48 hours (today + tomorrow at the resolved coordinates) so the next 24 hours are always covered.
+`timeline/{place or lat,lon}?unitGroup=metric&include=current,days,hours&elements=...&contentType=json&lang=en` (no date range).
 
-Visual Crossing counts each forecast request as a single record result — the API response reports `queryCost: 1` for both requests. Results are cached for **2 hours** both in memory and at the Vercel edge (`Cache-Control: s-maxage=7200`), so a place opened repeatedly refreshes at most 12 times a day. Even under the most conservative count — 16 current/daily records + 48 hourly records = 64 records per fresh lookup — one place refreshing every 2 hours uses about 64 × 12 × 30 ≈ **23,000 records/month**, inside the 30,000-records/month free allowance. Errors (bad place, missing key, service down) are never cached.
+It returns `currentConditions`, 8 forecast days (the page uses the first 7) and hourly records for today + tomorrow (the page uses the next 24 hours). Visual Crossing counts this as a single forecast record — the response reports `queryCost: 1` (forecast days and their hourly rows are one record; only historical rows are counted individually).
+
+**Cache aligned to the 5-minute refresh:** results are cached in memory for **250 seconds** and at the Vercel edge for **270 seconds** (`Cache-Control: public, max-age=0, s-maxage=270`, no long `stale-while-revalidate`), so a page refreshing every 5 minutes receives genuinely newer data instead of the previous hour's copy, while repeated calls inside that window are served from cache without spending extra records. Errors (bad place, missing key, service down) are never cached.
+
+**Quota math (free plan: 1,000 records/day and 30,000 records/month):**
+
+- 1 refresh = 1 record. One place left open all day: 288 records/day ≈ **8,640 records/month**.
+- Both caps are hit at about the same point: **3 places** refreshing every 5 minutes around the clock use 864 records/day and 25,920 records/month (3 × 288 = 864 < 1,000; 3 × 8,640 = 25,920 < 30,000). A 4th always-on place would go over both limits, so 3 is the safe planning number.
+- The page pauses its timer while the tab is hidden, and several visitors viewing the same place within ~4.5 minutes share one record through the cache.
 
 ---
 
@@ -89,7 +102,7 @@ Returns JSON with:
 | Key | Contents |
 |---|---|
 | `place` | Resolved name, query, latitude, longitude, timezone |
-| `current` | Current conditions, today's high/low, sunrise/sunset and `risk` for right now |
+| `current` | `updated_at` / `updated_label` / `updated_full` (place-local time of this refresh), `observed_at` / `observed_label` / `observed_full` (time of Visual Crossing's latest reading), `temperature` (blended for the exact local now; `temperature_source` says `hourly_interpolation` or `latest_reading`), `latest_reading` (unblended reading), feels-like, humidity, rain chance, wind, gusts, clouds, pressure, UV, visibility, sunrise/sunset, today's high/low and `risk` for right now |
 | `hourly` | Up to 24 upcoming hourly records (place-local time labels, rain chance, wind, risk level) |
 | `daily` | 7 daily records, each with its own `risk` object |
 | `risk.next_24h` | Worst hour in the next 24 hours: level, score, reasons, action, peak time |
@@ -97,7 +110,7 @@ Returns JSON with:
 | `risk.overall` | Highest level across now, next 24 hours and next 7 days |
 | `risk.rules` | The rule table shown on the page |
 | `source` | Provider, attribution text and link |
-| `fetched_at`, `cached`, `cache_seconds`, `notice` | Freshness and cache details |
+| `fetched_at`, `refresh_seconds`, `cached`, `cache_seconds`, `notice` | Freshness and cache details (`refresh_seconds: 300` tells the page how often to auto-refresh) |
 
 Errors return `{ "error": "..." }` with a safe message, never the API key or upstream URL:
 
@@ -120,13 +133,13 @@ Only two Python files live in `api/` (well under the Vercel Hobby limit of 12 fu
 ClimateShield_Vercel/
 ├── index.html            # Page structure: search, weather, hourly, 7-day, risk, rules
 ├── style.css             # Visual identity, responsive layout, motion, reduced-motion support
-├── app.js                # Fetches /api/weather, renders cards + SVG chart, search/location chips
+├── app.js                # Auto-location on open, 5-min silent auto-refresh, renders cards + SVG chart, search/location chips
 ├── config.js             # window.API_URL = "/api"
 ├── vercel.json           # Routes /api/weather -> api/weather.py
 ├── .env.example          # Shows VISUAL_CROSSING_API_KEY= (no real key)
 ├── .gitignore            # Ignores .env, .env.*, __pycache__
 └── api/
-    ├── weather.py        # Visual Crossing fetch, 2-hour cache, payload builder, error handling
+    ├── weather.py        # Visual Crossing fetch (1 request), 250 s cache, "now" temperature blend, payload builder, error handling
     ├── shared.py         # Rule engine, attribution constants, JSON/CORS reply helpers
     └── requirements.txt  # Empty: standard library only
 ```

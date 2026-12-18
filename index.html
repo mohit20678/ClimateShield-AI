@@ -32,7 +32,7 @@
     <section class="hero wrap" id="search">
       <p class="eyebrow">Live weather · Future risk</p>
       <h1>Your place. Live weather.<br><em>Early risk.</em></h1>
-      <p class="lead">Search any village, town or city to see current conditions, an hourly curve, a 7-day forecast and a simple risk check for the next 24 hours and next 7 days.</p>
+      <p class="lead">Opens on your current location and updates every 5 minutes. You can also search any village, town or city for current conditions, an hourly curve, a 7-day forecast and a simple risk check for the next 24 hours and next 7 days.</p>
 
       <form class="search" id="placeForm" role="search" autocomplete="off" novalidate>
         <label class="sr-only" for="placeInput">Village, town, city or address</label>
@@ -121,6 +121,10 @@
               <span id="currentRange">—</span>
               <span id="currentLocal">—</span>
             </div>
+            <p class="refresh-line" id="refreshLine">
+              <i class="live-dot" aria-hidden="true"></i>
+              <span id="refreshText" aria-live="off">Auto-updates every 5 minutes</span>
+            </p>
           </article>
 
           <article class="panel details-card reveal" style="--d:.08s">

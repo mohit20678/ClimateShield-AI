@@ -1,14 +1,23 @@
 /* ClimateShield AI — live weather, hourly curve, 7-day forecast and rule-based future risk.
-   All data comes from /api/weather (Visual Crossing Weather, key kept on the server). */
+   All data comes from /api/weather (Visual Crossing Weather, key kept on the server).
+   The page opens on the visitor's current location (when allowed) and refreshes
+   the selected place automatically every 5 minutes while the tab is visible. */
 
 const API = (window.API_URL !== undefined) ? window.API_URL : "/api";
 const DEFAULT_PLACE = "Basuragadi, Hyderabad, India";
+const REFRESH_FALLBACK_MS = 5 * 60 * 1000;   // auto-refresh interval if the server sends none
+const LOCATION_WAIT_MS = 8000;               // how long to wait for the browser location prompt
 const $ = (id) => document.getElementById(id);
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 let currentRequest = null;   // AbortController for the request in flight
 let latestRequestId = 0;
-let lastQuery = null;        // { place } or { lat, lon } — used by "Try again"
+let lastQuery = null;        // { place } or { lat, lon } of the place on screen
+let latestData = null;       // last successful payload (kept on screen if a refresh fails)
+let refreshTimer = null;     // timeout for the next automatic refresh
+let nextRefreshAt = 0;       // timestamp of the next automatic refresh
+let refreshing = false;      // true while a background refresh is in flight
+let userActionCount = 0;     // bumps whenever the visitor picks a place themselves
 
 /* ------------------------------------------------------------------ */
 /* Small helpers                                                       */
@@ -52,10 +61,13 @@ function clockLabel(hms) {
   return `${hour}:${m[2]} ${suffix}`;
 }
 
-function formatFetched(iso) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+function refreshMs() {
+  const seconds = latestData && Number(latestData.refresh_seconds);
+  return (Number.isFinite(seconds) && seconds > 0) ? seconds * 1000 : REFRESH_FALLBACK_MS;
+}
+
+function refreshMinutes() {
+  return Math.round(refreshMs() / 60000);
 }
 
 function coordsText(lat, lon) {
@@ -152,13 +164,14 @@ const DROPLET_SVG = '<svg class="drop-icon" viewBox="0 0 24 24" width="12" heigh
 /* ------------------------------------------------------------------ */
 /* Rendering                                                           */
 /* ------------------------------------------------------------------ */
-function render(d) {
+function render(d, animate = true) {
   renderAlert(d);
   renderCurrent(d);
-  renderHourly(d);
-  renderDaily(d);
-  renderRisk(d);
+  renderHourly(d, animate);
+  renderDaily(d, animate);
+  renderRisk(d, animate);
   markChip(lastQuery);
+  updateRefreshLabel();
 }
 
 function renderAlert(d) {
@@ -205,7 +218,8 @@ function renderCurrent(d) {
   const rainChance = isNum(c.precip_prob) && c.precip_prob > 0 ? `${Math.round(c.precip_prob)}% chance of rain` : "";
   $("currentFeels").textContent = [feels, rainChance].filter(Boolean).join(" · ") || "Live conditions";
   $("currentRange").textContent = `H ${temp(c.high)}  ·  L ${temp(c.low)}`;
-  $("currentLocal").textContent = c.observed_label ? `Updated ${c.observed_label} local time` : "";
+  // Exact place-local time of this refresh (not the older reading time).
+  $("currentLocal").textContent = c.updated_label ? `Updated ${c.updated_label} local time` : "";
 
   const dirText = c.wind_dir_text
     ? `${c.wind_dir_text}${isNum(c.wind_dir) ? " · " + Math.round(c.wind_dir) + "°" : ""}`
@@ -227,17 +241,20 @@ function renderCurrent(d) {
     `<div class="detail-tile"><span>${esc(t.label)}</span><b>${esc(t.value)}</b><small>${esc(t.sub)}</small></div>`
   ).join("");
 
-  const fetched = formatFetched(d.fetched_at);
   const url = (d.source && d.source.url) || "https://www.visualcrossing.com/weather-api";
-  $("sourceLine").innerHTML =
-    `Weather data provided by <a href="${esc(url)}" target="_blank" rel="noopener">Visual Crossing Weather</a>` +
-    (fetched ? ` · Fetched ${esc(fetched)}` : "") +
-    (d.cached ? " (cached)" : "") +
-    ` · Observed ${esc(c.observed_full || c.observed_label || "")} local time` +
-    ` · Refreshes about every 2 hours`;
+  const parts = [`Weather data provided by <a href="${esc(url)}" target="_blank" rel="noopener">Visual Crossing Weather</a>`];
+  if (c.observed_label) {
+    parts.push(
+      c.temperature_source === "hourly_interpolation"
+        ? `Latest reading ${esc(c.observed_label)} · Now temperature blends it with the hourly forecast`
+        : `Latest reading ${esc(c.observed_label)}`
+    );
+  }
+  parts.push(`Auto-updates every ${refreshMinutes()} minutes`);
+  $("sourceLine").innerHTML = parts.join(" · ");
 }
 
-function renderHourly(d) {
+function renderHourly(d, animate = true) {
   const hours = Array.isArray(d.hourly) ? d.hourly : [];
   const panel = $("hourlyPanel");
   const notice = $("hourlyNotice");
@@ -261,7 +278,7 @@ function renderHourly(d) {
   notice.hidden = true;
   if (sub) sub.textContent = `${hours[0].full_label || "Now"} to ${hours[hours.length - 1].full_label || ""} · local time at ${d.place.name}`.replace(/^ · /, "");
 
-  renderChart(hours);
+  renderChart(hours, animate);
 
   strip.innerHTML = hours.map((h, i) => {
     const level = riskClass(h.risk);
@@ -296,7 +313,7 @@ function smoothPath(points, top, bottom) {
   return d;
 }
 
-function renderChart(hours) {
+function renderChart(hours, animate = true) {
   const svg = $("hourlyChart");
   const tip = $("chartTip");
   const n = hours.length;
@@ -378,7 +395,7 @@ function renderChart(hours) {
 
   // Draw the temperature line from left to right (skipped for reduced motion).
   const line = svg.querySelector(".temp-line");
-  if (line && !reduceMotion && typeof line.getTotalLength === "function") {
+  if (animate && line && !reduceMotion && typeof line.getTotalLength === "function") {
     const len = line.getTotalLength();
     line.style.strokeDasharray = String(len);
     line.style.strokeDashoffset = String(len);
@@ -442,10 +459,12 @@ function renderChart(hours) {
 /* ------------------------------------------------------------------ */
 /* 7-day forecast                                                      */
 /* ------------------------------------------------------------------ */
-function renderDaily(d) {
+function renderDaily(d, animate = true) {
   const days = Array.isArray(d.daily) ? d.daily.slice(0, 7) : [];
   const grid = $("dayGrid");
   if (!days.length) { grid.innerHTML = '<p class="muted">7-day forecast is unavailable right now.</p>'; return; }
+  // Silent 5-minute refreshes rebuild cards without replaying the scroll reveal.
+  const revealCls = animate ? "reveal" : "reveal visible settled";
 
   const lows = days.map(x => (isNum(x.temp_min) ? Number(x.temp_min) : Infinity));
   const highs = days.map(x => (isNum(x.temp_max) ? Number(x.temp_max) : -Infinity));
@@ -458,7 +477,7 @@ function renderDaily(d) {
     const hi = isNum(day.temp_max) ? Number(day.temp_max) : weekMax;
     const left = Math.max(0, Math.min(100, ((lo - weekMin) / span) * 100));
     const width = Math.max(6, Math.min(100 - left, ((hi - lo) / span) * 100));
-    return `<article class="panel day-card ${level} reveal" style="--d:${(i * 0.05).toFixed(2)}s">` +
+    return `<article class="panel day-card ${level} ${revealCls}" style="--d:${(i * 0.05).toFixed(2)}s">` +
       `<div class="day-top"><b>${esc(day.weekday)}</b><span>${esc(day.date_label)}</span></div>` +
       `<div class="day-icon">${iconSvg(day.icon, day.conditions)}</div>` +
       `<p class="day-cond">${esc(day.conditions || "—")}</p>` +
@@ -476,16 +495,17 @@ function renderDaily(d) {
 /* ------------------------------------------------------------------ */
 /* Future risk                                                         */
 /* ------------------------------------------------------------------ */
-function summaryCard(opts) {
+function summaryCard(opts, animate = true) {
   const { kicker, title, subtitle, risk, delay = "0s" } = opts;
+  const revealCls = animate ? "reveal" : "reveal visible settled";
   if (!risk) {
-    return `<article class="panel risk-card unavailable reveal" style="--d:${delay}">` +
+    return `<article class="panel risk-card unavailable ${revealCls}" style="--d:${delay}">` +
       `<div class="risk-head"><div><p class="eyebrow">${esc(kicker)}</p><h3>${esc(title)}</h3><p class="muted">${esc(subtitle)}</p></div></div>` +
       `<p class="risk-summary">${esc(opts.empty || "This check is not available right now.")}</p></article>`;
   }
   const level = riskClass(risk.level);
   const reasons = (risk.reasons || []).map(r => `<li>${esc(r)}</li>`).join("");
-  return `<article class="panel risk-card ${level} reveal" style="--d:${delay}">` +
+  return `<article class="panel risk-card ${level} ${revealCls}" style="--d:${delay}">` +
     `<div class="risk-head">` +
       `<div><p class="eyebrow">${esc(kicker)}</p><h3>${esc(title)}</h3><p class="muted">${esc(subtitle)}</p></div>` +
       `<span class="badge-risk ${level}">${riskWord(level)}</span>` +
@@ -500,11 +520,12 @@ function summaryCard(opts) {
     `</article>`;
 }
 
-function renderRisk(d) {
+function renderRisk(d, animate = true) {
   const risk = d.risk || {};
   const notice = $("riskNotice");
   if (d.notice) { notice.hidden = false; notice.textContent = d.notice; }
   else { notice.hidden = true; notice.textContent = ""; }
+  const revealCls = animate ? "reveal" : "reveal visible settled";
 
   $("riskSummary").innerHTML =
     summaryCard({
@@ -514,7 +535,7 @@ function renderRisk(d) {
       risk: risk.next_24h,
       empty: "Hourly forecast is temporarily unavailable, so the next-24-hour risk cannot be calculated right now. The 7-day risk below still uses the daily forecast.",
       delay: "0s",
-    }) +
+    }, animate) +
     summaryCard({
       kicker: "Day-by-day check",
       title: "Next 7 days",
@@ -522,14 +543,14 @@ function renderRisk(d) {
       risk: risk.next_7d,
       empty: "7-day risk is not available right now.",
       delay: "0.08s",
-    });
+    }, animate);
 
   const days = Array.isArray(d.daily) ? d.daily.slice(0, 7) : [];
   $("riskDays").innerHTML = days.map((day, i) => {
     const r = day.risk || {};
     const level = riskClass(r.level);
     const reasons = (r.reasons || []).map(x => `<li>${esc(x)}</li>`).join("");
-    return `<article class="panel risk-day ${level} reveal" style="--d:${(i * 0.04).toFixed(2)}s">` +
+    return `<article class="panel risk-day ${level} ${revealCls}" style="--d:${(i * 0.04).toFixed(2)}s">` +
       `<div class="risk-day-head"><div><b>${esc(day.weekday)}</b><span>${esc(day.date_label)}</span></div>` +
       `<span class="badge-risk ${level}">${riskWord(level)}</span></div>` +
       `<ul class="risk-reasons">${reasons}</ul>` +
@@ -626,22 +647,36 @@ function updateUrl(query) {
 }
 
 async function load(query, opts = {}) {
+  // A silent refresh keeps the dashboard on screen and just swaps in new data.
+  const silent = !!opts.silent && !!latestData;
   lastQuery = query;
   const label = opts.label || query.place || "your location";
 
+  clearRefreshTimer();
   if (currentRequest) currentRequest.abort();
   const controller = new AbortController();
   currentRequest = controller;
   const requestId = ++latestRequestId;
 
-  setView("loading");
-  $("loadingPlace").textContent = `Loading live weather for ${label}…`;
-  setStatus(`Loading live weather for ${label}…`);
-  $("errorText").textContent = "";
-  markChip(query);
+  if (silent) {
+    refreshing = true;
+    updateRefreshLabel();
+  } else {
+    refreshing = false;
+    setView("loading");
+    $("loadingPlace").textContent = opts.loadingMessage || `Loading live weather for ${label}…`;
+    setStatus(opts.loadingMessage || `Loading live weather for ${label}…`);
+    $("errorText").textContent = "";
+    markChip(query);
+    updateRefreshLabel();
+  }
 
   try {
-    const response = await fetch(requestUrl(query), { signal: controller.signal, headers: { Accept: "application/json" } });
+    const response = await fetch(requestUrl(query), {
+      signal: controller.signal,
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
     let data = null;
     try { data = await response.json(); } catch (err) { data = null; }
     if (requestId !== latestRequestId) return;
@@ -653,16 +688,24 @@ async function load(query, opts = {}) {
     }
 
     try {
-      render(data);
+      render(data, !silent);
     } catch (renderErr) {
       console.error("Weather render failed:", renderErr);
       throw new Error("The weather data came back in an unexpected form. Please try again.");
     }
+
+    const wasRefreshing = silent && !!latestData;
+    latestData = data;
     setView("ready");
-    observeReveals($("dashboard"));
+    if (!silent) observeReveals($("dashboard"));
     updateUrl(query);
     const name = (data.place && data.place.name) || label;
-    setStatus(`Showing live weather for ${name} · updated ${data.current.observed_full || data.current.observed_label || ""} local time.`);
+    const updated = data.current.updated_label || data.current.observed_label || "";
+    setStatus(
+      (opts.note ? opts.note + " " : "") +
+      `Showing live weather for ${name} · updated ${updated} local time. Auto-updates every ${refreshMinutes()} minutes.`
+    );
+    if (wasRefreshing) flashUpdated();
     if (opts.scroll) {
       const target = $("alertBox");
       if (target && target.scrollIntoView) target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
@@ -671,13 +714,91 @@ async function load(query, opts = {}) {
     if (err && err.name === "AbortError") return;
     if (requestId !== latestRequestId) return;
     const message = (err && err.message) ? err.message : "Something went wrong while loading the weather. Please try again.";
-    $("errorText").textContent = message;
-    setView("error");
-    setStatus("Could not load the weather. " + message);
-    observeReveals($("error"));
+    if (silent) {
+      // Keep the last good weather on screen and just explain the failed refresh.
+      const shown = latestData && latestData.current && latestData.current.updated_label;
+      setStatus(
+        `Couldn't refresh the weather just now. Still showing the ${shown ? shown + " " : "last "}update; trying again in ${refreshMinutes()} minutes.`
+      );
+      updateRefreshLabel();
+    } else {
+      $("errorText").textContent = message;
+      setView("error");
+      setStatus("Could not load the weather. " + message);
+      observeReveals($("error"));
+    }
   } finally {
     if (currentRequest === controller) currentRequest = null;
+    if (requestId === latestRequestId) {
+      refreshing = false;
+      if (lastQuery) scheduleRefresh();
+      else updateRefreshLabel();
+    }
   }
+}
+
+function flashUpdated() {
+  const el = $("currentTemp");
+  if (!el || reduceMotion) return;
+  el.classList.remove("just-updated");
+  void el.offsetWidth;   // restart the highlight animation
+  el.classList.add("just-updated");
+  window.setTimeout(() => el.classList.remove("just-updated"), 1000);
+}
+
+/* ------------------------------------------------------------------ */
+/* Auto-refresh every 5 minutes                                        */
+/* ------------------------------------------------------------------ */
+function clearRefreshTimer() {
+  if (refreshTimer) {
+    window.clearTimeout(refreshTimer);
+    refreshTimer = null;
+  }
+}
+
+function updateRefreshLabel() {
+  const line = $("refreshLine");
+  const text = $("refreshText");
+  if (!line || !text) return;
+  line.classList.toggle("updating", refreshing);
+  if (refreshing) {
+    text.textContent = "Updating now…";
+    return;
+  }
+  const every = `Auto-updates every ${refreshMinutes()} minutes`;
+  if (!lastQuery || !nextRefreshAt) {
+    text.textContent = every;
+    return;
+  }
+  const remaining = Math.max(0, Math.ceil((nextRefreshAt - Date.now()) / 1000));
+  const mm = Math.floor(remaining / 60);
+  const ss = String(remaining % 60).padStart(2, "0");
+  text.textContent = `${every} · next update in ${mm}:${ss}`;
+}
+
+function scheduleRefresh(delay) {
+  clearRefreshTimer();
+  const wait = (delay === undefined) ? refreshMs() : Math.max(0, delay);
+  nextRefreshAt = Date.now() + wait;
+  if (!document.hidden) refreshTimer = window.setTimeout(onRefreshDue, wait);
+  updateRefreshLabel();
+}
+
+function armRefreshTimer() {
+  clearRefreshTimer();
+  if (document.hidden || !lastQuery || !nextRefreshAt) return;
+  refreshTimer = window.setTimeout(onRefreshDue, Math.max(0, nextRefreshAt - Date.now()));
+}
+
+function onRefreshDue() {
+  refreshTimer = null;
+  if (document.hidden || !lastQuery) return;
+  if (currentRequest) {          // a request is already running; try again later
+    scheduleRefresh();
+    return;
+  }
+  const silent = !$("dashboard").hidden && !!latestData;
+  load(lastQuery, { silent });
 }
 
 /* ------------------------------------------------------------------ */
@@ -695,7 +816,75 @@ function submitTypedPlace() {
     setStatus("That place name is too long. Please keep it under 100 characters.");
     return;
   }
+  userActionCount += 1;
   load({ place }, { scroll: true });
+}
+
+function loadDefaultPlace(note, loadingMessage) {
+  $("placeInput").value = DEFAULT_PLACE;
+  load({ place: DEFAULT_PLACE }, { note, loadingMessage });
+}
+
+function startWithCurrentLocation() {
+  // No ?place= or ?lat=&lon= in the URL: open on the visitor's current location.
+  if (!navigator.geolocation) {
+    loadDefaultPlace(
+      "Your browser does not share location, so here is the default place. Search for your village, town or city.",
+      "Loading live weather…"
+    );
+    return;
+  }
+
+  setView("loading");
+  markChip(null);
+  $("loadingPlace").textContent = "Finding your current location…";
+  setStatus("Finding your current location…");
+  updateRefreshLabel();
+
+  const attempt = userActionCount;
+  let geoAnswered = false;
+  let fallbackStarted = false;
+
+  const usePosition = (pos) => {
+    const lat = Number(pos.coords.latitude).toFixed(4);
+    const lon = Number(pos.coords.longitude).toFixed(4);
+    $("placeInput").value = "";
+    load({ lat, lon }, { label: "your location", loadingMessage: "Loading live weather for your location…" });
+  };
+
+  const giveUp = (note) => {
+    if (fallbackStarted || userActionCount !== attempt) return;
+    fallbackStarted = true;
+    loadDefaultPlace(note, "Loading live weather…");
+  };
+
+  const waitTimer = window.setTimeout(() => {
+    // The browser's permission prompt is still unanswered: show the default
+    // place meanwhile. If the visitor allows location later, we switch to it.
+    if (!geoAnswered) {
+      giveUp("Location permission was not answered, so here is the default place. Allow location for your own weather.");
+    }
+  }, LOCATION_WAIT_MS);
+
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      geoAnswered = true;
+      window.clearTimeout(waitTimer);
+      if (userActionCount !== attempt) return;   // visitor already chose another place
+      fallbackStarted = true;                      // replace any default place being loaded
+      usePosition(pos);
+    },
+    (err) => {
+      geoAnswered = true;
+      window.clearTimeout(waitTimer);
+      const code = err && err.code;
+      let note = "Your location is not available, so here is the default place. Search for your village, town or city.";
+      if (code === 1) note = "Location permission is blocked, so here is the default place. Allow location in your browser or search for a place.";
+      else if (code === 3) note = "Finding your location took too long, so here is the default place. Search for your village, town or city.";
+      giveUp(note);
+    },
+    { enableHighAccuracy: false, timeout: 9000, maximumAge: 60000 }
+  );
 }
 
 function useMyLocation() {
@@ -703,6 +892,7 @@ function useMyLocation() {
     setStatus("Your browser does not share location. Search for a village, town or city instead.");
     return;
   }
+  userActionCount += 1;
   const btn = $("locBtn");
   btn.disabled = true;
   const original = btn.innerHTML;
@@ -725,7 +915,7 @@ function useMyLocation() {
       else if (code === 3) setStatus("Finding your location took too long. Please try again or search instead.");
       else setStatus("Your location is not available right now. Search for your village, town or city instead.");
     },
-    { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
   );
 }
 
@@ -742,6 +932,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!chip) return;
     const place = chip.dataset.place;
     if (!place) return;
+    userActionCount += 1;
     $("placeInput").value = place;
     load({ place }, { scroll: true });
   });
@@ -749,10 +940,28 @@ document.addEventListener("DOMContentLoaded", () => {
   $("locBtn").addEventListener("click", useMyLocation);
 
   $("retryBtn").addEventListener("click", () => {
+    userActionCount += 1;
     if (lastQuery) load(lastQuery);
   });
 
-  // Start from ?place= or ?lat=&lon=, otherwise show the default place.
+  // Pause the countdown/auto-refresh while the tab is hidden; catch up when it returns.
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      clearRefreshTimer();
+      return;
+    }
+    updateRefreshLabel();
+    if (!lastQuery) return;
+    if (!nextRefreshAt || Date.now() >= nextRefreshAt) {
+      if (!currentRequest) onRefreshDue();
+    } else {
+      armRefreshTimer();
+    }
+  });
+
+  window.setInterval(updateRefreshLabel, 1000);
+
+  // Start from ?place= or ?lat=&lon=; otherwise use the visitor's current location.
   const params = new URLSearchParams(window.location.search);
   const place = (params.get("place") || "").trim();
   const lat = params.get("lat"), lon = params.get("lon");
@@ -762,7 +971,6 @@ document.addEventListener("DOMContentLoaded", () => {
   } else if (isNum(lat) && isNum(lon) && Math.abs(Number(lat)) <= 90 && Math.abs(Number(lon)) <= 180) {
     load({ lat: Number(lat).toFixed(4), lon: Number(lon).toFixed(4) }, { label: "your location" });
   } else {
-    $("placeInput").value = DEFAULT_PLACE;
-    load({ place: DEFAULT_PLACE });
+    startWithCurrentLocation();
   }
 });
