@@ -1,474 +1,768 @@
-/* ClimateShield AI - all 7 features, real data via /api */
+/* ClimateShield AI — live weather, hourly curve, 7-day forecast and rule-based future risk.
+   All data comes from /api/weather (Visual Crossing Weather, key kept on the server). */
 
 const API = (window.API_URL !== undefined) ? window.API_URL : "/api";
+const DEFAULT_PLACE = "Basuragadi, Hyderabad, India";
+const $ = (id) => document.getElementById(id);
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const $ = id => document.getElementById(id);
+let currentRequest = null;   // AbortController for the request in flight
+let latestRequestId = 0;
+let lastQuery = null;        // { place } or { lat, lon } — used by "Try again"
 
-// "2026-12-15T22:45" -> "15 Dec, 10:45 pm" (browser locale)
-function fmtStamp(iso) {
-  if (!iso) return "";
+/* ------------------------------------------------------------------ */
+/* Small helpers                                                       */
+/* ------------------------------------------------------------------ */
+function esc(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function isNum(v) {
+  return v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v));
+}
+
+function fmt(v, digits = 0) {
+  return isNum(v) ? Number(v).toFixed(digits) : "—";
+}
+
+function temp(v) {
+  return isNum(v) ? Math.round(Number(v)) + "°" : "—";
+}
+
+function tempC(v) {
+  return isNum(v) ? Math.round(Number(v)) + "°C" : "—";
+}
+
+function riskClass(level) {
+  return level === "high" ? "high" : level === "medium" ? "medium" : "low";
+}
+
+function riskWord(level) {
+  return level === "high" ? "High" : level === "medium" ? "Medium" : "Low";
+}
+
+function clockLabel(hms) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(hms || ""));
+  if (!m) return "—";
+  let hour = Number(m[1]);
+  const suffix = hour >= 12 ? "PM" : "AM";
+  hour = hour % 12 || 12;
+  return `${hour}:${m[2]} ${suffix}`;
+}
+
+function formatFetched(iso) {
   const d = new Date(iso);
-  if (isNaN(d)) return iso;
-  return d.toLocaleString(undefined, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
-/* The only inputs are the live ones fetched from Open-Meteo.
-   There is no manual entry path in the UI. */
-let live = {
-  temperature: null, humidity: null, rainfall: null,
-  wind_speed: null, season: "winter", region: "temperate",
-};
-
-/* Read-only strip shows real fetched numbers only. */
-function setLiveReadout() {
-  const set = (id, v) => {
-    const el = $("ro-" + id);
-    if (el && v !== null && v !== undefined) el.textContent = v;
-  };
-  set("temp", live.temperature);
-  set("hum", live.humidity);
-  set("rain", live.rainfall);
-  set("wind", live.wind_speed);
-  const s = $("ro-season"), r = $("ro-region");
-  if (s && live.season) s.textContent = live.season;
-  if (r && live.region) r.textContent = live.region;
+function coordsText(lat, lon) {
+  if (!isNum(lat) || !isNum(lon)) return "";
+  const ns = Number(lat) >= 0 ? "N" : "S";
+  const ew = Number(lon) >= 0 ? "E" : "W";
+  return `${Math.abs(Number(lat)).toFixed(3)}°${ns}, ${Math.abs(Number(lon)).toFixed(3)}°${ew}`;
 }
 
-/* Copy one weather response into the model inputs. */
-function applyWeather(d) {
-  live.temperature = d.temperature;
-  live.humidity = d.humidity;
-  live.rainfall = d.rainfall;
-  live.wind_speed = d.wind_speed;
-  if (d.season) live.season = d.season;
-  if (d.region) live.region = d.region;
-  setLiveReadout();
+function uvLabel(v) {
+  if (!isNum(v)) return "UV index";
+  const n = Number(v);
+  if (n <= 2) return "Low";
+  if (n <= 5) return "Moderate";
+  if (n <= 7) return "High";
+  if (n <= 10) return "Very high";
+  return "Extreme";
 }
 
-function currentInputs() {
-  return {
-    temperature: live.temperature,
-    humidity: live.humidity,
-    rainfall: live.rainfall,
-    co2_level: 424.61,          // fixed annual mean, never a live city input
-    wind_speed: live.wind_speed,
-    season: live.season,
-    region: live.region,
-    city: $("city").value,
-  };
+function prettifyZone(zone) {
+  return String(zone || "").replace(/_/g, " ");
 }
 
-/* Feature 1: live weather */
-async function fetchWeather() {
-  $("fetchStatus").textContent = "Fetching real weather…";
-  $("fetchBtn").disabled = true;
-  try {
-    const city = $("city").value;
-    const r = await fetch(`${API}/weather?city=${encodeURIComponent(city)}`);
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || "Failed");
-    applyWeather(d);
-    $("fetchStatus").textContent = `✓ Live · ${fmtStamp(d.observed_at)} · ${d.source}`;
-    if ($("staleWarn")) $("staleWarn").hidden = true;
-    showMapWeather(city, d);
-    renderForecast(city, d);
-    return d;
-  } catch (e) {
-    $("fetchStatus").textContent = "Live weather unavailable: " + e.message;
-    if ($("staleWarn")) {
-      $("staleWarn").hidden = false;
-      $("staleWarn").textContent = "STALE DATA — live weather unavailable. Do not treat the displayed values as current.";
-    }
-    return null;
-  } finally { $("fetchBtn").disabled = false; }
-}
+/* ------------------------------------------------------------------ */
+/* Weather icons (inline SVG, two-tone)                                */
+/* ------------------------------------------------------------------ */
+const CLOUD_PATH = "M18 44h27.5a10 10 0 0 0 1.6-19.8A14.5 14.5 0 0 0 18.6 21 11.5 11.5 0 0 0 18 44Z";
 
-function showMapWeather(city, d) {
-  const box = $("mapWeather");
-  if (!box) return;
-  box.innerHTML = `
-    <div>Temp<b>${d.temperature}°C</b></div><div>Humidity<b>${d.humidity}%</b></div>
-    <div>Rain<b>${d.rainfall}mm</b></div><div>Wind<b>${d.wind_speed}km/h</b></div>
-    <div class="src">${d.source} · observed ${fmtStamp(d.observed_at)}</div>`;
-  if ($("mapCityTitle")) $("mapCityTitle").textContent = city;
-  if ($("mapInfo")) $("mapInfo").textContent = `Observed ${fmtStamp(d.observed_at)} · ${d.source}`;
-}
+function iconSvg(iconName, conditions = "", extraClass = "") {
+  const raw = String(iconName || "").toLowerCase();
+  const both = raw + " " + String(conditions || "").toLowerCase();
+  let kind = "cloud";
+  if (/thunder|storm/.test(both)) kind = "storm";
+  else if (/snow|sleet|hail|ice|freez/.test(both)) kind = "snow";
+  else if (/shower/.test(both)) kind = /night/.test(raw) ? "showers-night" : "showers-day";
+  else if (/rain|drizzle/.test(both)) kind = "rain";
+  else if (/fog|haze|mist/.test(both)) kind = "fog";
+  else if (/wind/.test(both)) kind = "wind";
+  else if (/partly/.test(both)) kind = /night/.test(raw) ? "partly-night" : "partly-day";
+  else if (/clear|sun/.test(both)) kind = /night/.test(raw) ? "moon" : "sun";
 
-/* Future weather: rule-based risk from Open-Meteo forecast variables.
-   This is a forecast signal, not a claim about measured disaster outcomes. */
-function renderForecast(city, d) {
-  const box = $("forecastBox");
-  if (!box) return;
-  const hours = d.hourly_forecast || [], days = d.daily_forecast || [];
-  if (!hours.length && !days.length) { box.hidden = true; return; }
-  box.hidden = false;
-  // "2026-12-16T02:00" -> "12-16 · 02:00"; "2026-12-16" -> "12-16"
-  const when = t => t.includes("T") ? t.slice(5).replace("T", " · ") : t.slice(5);
-  const cell = r => `<div class="forecast-item ${riskClass(r.risk)}">
-    <b>${r.label}</b><span>${when(r.time)}</span>
-    <span>${r.temperature}°C · ${r.humidity}% RH</span>
-    <span>${r.rainfall} mm rain · ${r.wind_speed} km/h</span>
-    <span class="season">${r.season}</span>
-    <span class="badge-risk ${riskClass(r.risk)}">${r.risk}</span></div>`;
-  $("forecastGrid").innerHTML =
-    `<h4>HOURLY · ${city}</h4><div class="forecast-row">${hours.map(cell).join("")}</div>` +
-    `<h4>NEXT 7 DAYS · ${city}</h4><div class="forecast-row">${days.map(cell).join("")}</div>`;
-  $("forecastNote").textContent =
-    `Source: Open-Meteo forecast · loaded ${new Date().toLocaleTimeString()} · risk from the documented threshold rule on forecast weather — a forecast signal, not a disaster prediction. Historical 2022–2025 data is used for training only.`;
-}
+  const sun = (cx, cy, r) => `<g class="sun"><circle cx="${cx}" cy="${cy}" r="${r}"/>` +
+    `<path class="rays" d="M${cx} ${cy - r - 7}v5M${cx} ${cy + r + 2}v5M${cx - r - 7} ${cy}h5M${cx + r + 2} ${cy}h5` +
+    `M${cx - r - 5} ${cy - r - 5}l3.5 3.5M${cx + r + 1.5} ${cy + r + 1.5}l3.5 3.5` +
+    `M${cx + r + 5} ${cy - r - 5}l-3.5 3.5M${cx - r - 5} ${cy + r + 5}l3.5-3.5"/></g>`;
+  const cloud = `<path class="cloud" d="${CLOUD_PATH}"/>`;
+  const cloudUp = `<path class="cloud" d="${CLOUD_PATH}" transform="translate(0 -6)"/>`;
+  const drops = `<path class="drop" d="M23 46l-2.4 7M33 46l-2.4 7M43 46l-2.4 7"/>`;
+  const moon = (x, y, s) => `<path class="moon" transform="translate(${x} ${y}) scale(${s})" d="M22 2a15 15 0 1 0 12 24A16 16 0 0 1 22 2Z"/>`;
 
-async function autoLoad() {
-  // Automatic first view: real weather, then a prediction. No typing needed.
-  const d = await fetchWeather();
-  if (d) { await runPrediction(); return; }
-  // No live data: show an honest empty state instead of predicting from defaults.
-  const idle = $("idle");
-  if (idle) {
-    idle.hidden = false;
-    idle.innerHTML = '<div class="pulse">◎</div><p>Live weather is unavailable right now.</p>'
-      + '<small>Press “Refresh live weather” to retry. No prediction is shown from stale values.</small>';
+  let body = "";
+  switch (kind) {
+    case "sun":
+      body = sun(32, 32, 11);
+      break;
+    case "moon":
+      body = moon(14, 10, 1.15);
+      break;
+    case "partly-day":
+      body = sun(21, 21, 8) + `<path class="cloud" d="${CLOUD_PATH}" transform="translate(6 8) scale(.86)"/>`;
+      break;
+    case "partly-night":
+      body = moon(2, 2, .82) + `<path class="cloud" d="${CLOUD_PATH}" transform="translate(6 8) scale(.86)"/>`;
+      break;
+    case "rain":
+      body = cloudUp + drops;
+      break;
+    case "showers-day":
+      body = sun(18, 16, 6.5) + cloudUp + drops;
+      break;
+    case "showers-night":
+      body = moon(0, 0, .72) + cloudUp + drops;
+      break;
+    case "storm":
+      body = cloudUp + `<path class="bolt" d="M34 36l-7 12h6l-3 10 11-14h-6l4-8Z"/>`;
+      break;
+    case "snow":
+      body = cloudUp + `<g class="snow"><circle cx="22" cy="51" r="2.1"/><circle cx="32" cy="54" r="2.1"/><circle cx="42" cy="51" r="2.1"/></g>`;
+      break;
+    case "fog":
+      body = cloudUp + `<path class="fogline" d="M13 46h38M18 52h28M23 58h18"/>`;
+      break;
+    case "wind":
+      body = `<path class="windline" d="M8 24h28a7 7 0 1 0-7-7M8 34h40a7 7 0 1 1-7 7M8 44h22a6 6 0 1 1-6 6"/>`;
+      break;
+    default:
+      body = cloud;
   }
-  $("out").hidden = true;
+  return `<svg class="wi ${extraClass}" viewBox="0 0 64 64" aria-hidden="true" focusable="false">${body}</svg>`;
 }
 
-/* Features 3,4,5,6: prediction + explainability + actions + alert */
-async function runPrediction(e) {
-  if (e) e.preventDefault();
-  $("err").textContent = "";
-  if (live.temperature === null || live.humidity === null) {
-    $("err").textContent = "Live weather is not loaded yet — press “Refresh live weather”.";
+const DROPLET_SVG = '<svg class="drop-icon" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M12 3c3.2 4 5.5 6.8 5.5 10a5.5 5.5 0 0 1-11 0C6.5 9.8 8.8 7 12 3Z" fill="currentColor"/></svg>';
+
+/* ------------------------------------------------------------------ */
+/* Rendering                                                           */
+/* ------------------------------------------------------------------ */
+function render(d) {
+  renderAlert(d);
+  renderCurrent(d);
+  renderHourly(d);
+  renderDaily(d);
+  renderRisk(d);
+  markChip(lastQuery);
+}
+
+function renderAlert(d) {
+  const overall = (d.risk && d.risk.overall) || { level: "low" };
+  const level = riskClass(overall.level);
+  const r24 = d.risk && d.risk.next_24h;
+  const r7 = d.risk && d.risk.next_7d;
+  const box = $("alertBox");
+
+  if (level === "low") {
+    box.className = "alert low";
+    box.innerHTML = `<span class="alert-icon" aria-hidden="true">✓</span><div><b>Low risk ahead</b>` +
+      `<p>No risk rule is triggered in the next 24 hours or the 7-day forecast. Routine monitoring is enough.</p></div>`;
     return;
   }
-  $("run").textContent = "Analyzing…"; $("run").disabled = true;
-  try {
-    const r = await fetch(`${API}/predict`, {
-      method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify(currentInputs()),
-    });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || "Request failed");
-    showResult(d);
-  } catch (e) {
-    $("err").textContent = "API unreachable: " + e.message;
-  } finally { $("run").textContent = "↻ Re-run prediction"; $("run").disabled = false; }
+
+  const parts = [];
+  if (r24 && r24.level === level && r24.points > 0) parts.push(r24.summary);
+  if (r7 && r7.level === level && r7.points > 0 && !parts.includes(r7.summary)) parts.push(r7.summary);
+  if (!parts.length) parts.push(level === "high" ? "High-risk conditions are in the forecast." : "Some risk rules are triggered in the forecast.");
+  const title = level === "high" ? "High risk ahead" : "Medium risk ahead";
+  box.className = `alert ${level}`;
+  box.innerHTML = `<span class="alert-icon" aria-hidden="true">${level === "high" ? "!" : "▲"}</span>` +
+    `<div><b>${title}</b><p>${esc(parts.join(" "))} See the reasons and recommended action below.</p></div>`;
 }
 
-function riskClass(r) { return r === "high" ? "high" : r === "medium" ? "medium" : "low"; }
+function renderCurrent(d) {
+  const c = d.current;
+  const p = d.place;
+  const level = riskClass(c.risk && c.risk.level);
 
-function showResult(d) {
-  window.__csResult = d;
-  $("idle").hidden = true; $("out").hidden = false;
-  const c = riskClass(d.risk);
-  const rk = $("risk");
-  rk.textContent = d.risk.toUpperCase() + " RISK";
-  rk.className = "risk " + c;
-  $("conf").textContent = Math.round(d.confidence * 100) + "%";
+  $("placeName").textContent = p.name || p.query || "Selected place";
+  $("placeSub").textContent = `${coordsText(p.lat, p.lon)}${p.timezone ? " · " + prettifyZone(p.timezone) : ""}`;
 
-  // Animated gauge sweep (0-100 risk severity from the API, separate from confidence)
-  const probs = d.probabilities || {};
-  const score = (d.risk_score != null) ? Math.round(d.risk_score)
-    : (probs.low != null && probs.medium != null && probs.high != null)
-      ? Math.round(probs.low * 10 + probs.medium * 50 + probs.high * 90)
-      : ({ low: 10, medium: 50, high: 90 }[c] || 10);
-  const gf = $("gaugeFill"), gn = $("gaugeNum");
-  gf.className.baseVal = "gauge-fill " + c;
-  requestAnimationFrame(() => { gf.style.strokeDashoffset = String(251 - (251 * score / 100)); });
-  let n = 0; const target = score;
-  const tick = () => { n += Math.max(1, Math.ceil(target / 35)); if (n >= target) { gn.textContent = target; } else { gn.textContent = n; requestAnimationFrame(tick); } };
-  gn.textContent = "0"; requestAnimationFrame(tick);
+  const badge = $("currentBadge");
+  badge.className = `badge-risk ${level}`;
+  badge.textContent = `${riskWord(level)} now`;
 
-  // Why-this-risk sentence
-  $("reasonText").textContent = d.reason || "Based on the model's analysis of all seven indicators.";
+  $("currentCard").dataset.level = level;
+  $("currentIcon").innerHTML = iconSvg(c.icon, c.conditions, "wi-xl");
+  $("currentTemp").textContent = temp(c.temperature);
+  $("currentCond").textContent = c.conditions || "—";
+  const feels = isNum(c.feels_like) ? `Feels like ${tempC(c.feels_like)}` : "";
+  const rainChance = isNum(c.precip_prob) && c.precip_prob > 0 ? `${Math.round(c.precip_prob)}% chance of rain` : "";
+  $("currentFeels").textContent = [feels, rainChance].filter(Boolean).join(" · ") || "Live conditions";
+  $("currentRange").textContent = `H ${temp(c.high)}  ·  L ${temp(c.low)}`;
+  $("currentLocal").textContent = c.observed_label ? `Updated ${c.observed_label} local time` : "";
 
-  const colors = {low:"#3ddc97", medium:"#f5b942", high:"#ff5a6e"};
-  const order = ["low","medium","high"];
-  $("bars").innerHTML = order.map(k => `
-    <div><span>${k}</span><div class="track"><div class="fill" style="width:0%;background:${colors[k]}"></div></div><span>${Math.round(d.probabilities[k]*100)}%</span></div>`).join("");
-  requestAnimationFrame(() => document.querySelectorAll("#bars .fill").forEach((el,i) =>
-    el.style.width = (d.probabilities[order[i]]*100) + "%"));
+  const dirText = c.wind_dir_text
+    ? `${c.wind_dir_text}${isNum(c.wind_dir) ? " · " + Math.round(c.wind_dir) + "°" : ""}`
+    : "Wind direction unavailable";
 
-  $("advice").textContent = {
-    low:"Stable conditions. Routine monitoring is sufficient.",
-    medium:"Elevated conditions. Prepare alternate suppliers and buffer stock.",
-    high:"Severe conditions. Activate contingency plan, reroute and increase stock.",
-  }[d.risk];
+  const tiles = [
+    { label: "Humidity", value: `${fmt(c.humidity, 0)}%`, sub: isNum(c.dew_point) ? `Dew point ${temp(c.dew_point)}` : "Relative humidity" },
+    { label: "Rain chance", value: `${fmt(c.precip_prob, 0)}%`, sub: `Rain now ${fmt(c.precip, 1)} mm` },
+    { label: "Wind", value: `${fmt(c.wind_speed, 1)} km/h`, sub: dirText },
+    { label: "Wind gusts", value: isNum(c.wind_gust) ? `${fmt(c.wind_gust, 1)} km/h` : "—", sub: "Strongest gust" },
+    { label: "Cloud cover", value: `${fmt(c.cloud_cover, 0)}%`, sub: "Share of sky covered" },
+    { label: "Pressure", value: isNum(c.pressure) ? `${fmt(c.pressure, 0)} hPa` : "—", sub: "Surface pressure" },
+    { label: "UV index", value: fmt(c.uv_index, 0), sub: uvLabel(c.uv_index) },
+    { label: "Visibility", value: isNum(c.visibility) ? `${fmt(c.visibility, 1)} km` : "—", sub: "How far you can see" },
+    { label: "Sunrise", value: clockLabel(c.sunrise), sub: "Local time" },
+    { label: "Sunset", value: clockLabel(c.sunset), sub: "Local time" },
+  ];
+  $("detailsGrid").innerHTML = tiles.map(t =>
+    `<div class="detail-tile"><span>${esc(t.label)}</span><b>${esc(t.value)}</b><small>${esc(t.sub)}</small></div>`
+  ).join("");
 
-  $("shareRow").hidden = false;
-  saveHistory(d);
+  const fetched = formatFetched(d.fetched_at);
+  const url = (d.source && d.source.url) || "https://www.visualcrossing.com/weather-api";
+  $("sourceLine").innerHTML =
+    `Weather data provided by <a href="${esc(url)}" target="_blank" rel="noopener">Visual Crossing Weather</a>` +
+    (fetched ? ` · Fetched ${esc(fetched)}` : "") +
+    (d.cached ? " (cached)" : "") +
+    ` · Observed ${esc(c.observed_full || c.observed_label || "")} local time` +
+    ` · Refreshes about every 2 hours`;
+}
 
-  // Feature 6: early warning alert
-  const a = d.alert, box = $("alertBox");
-  box.className = "alert " + c;
-  box.innerHTML = `<span>${c === "high" ? "🚨" : c === "medium" ? "⚠️" : "✅"}</span><span><b>${a.level.toUpperCase()} RISK ALERT</b> — ${a.message}${a.city ? " (" + a.city + ")" : ""}</span>`;
+function renderHourly(d) {
+  const hours = Array.isArray(d.hourly) ? d.hourly : [];
+  const panel = $("hourlyPanel");
+  const notice = $("hourlyNotice");
+  const chartScroll = $("chartScroll");
+  const strip = $("hourStrip");
+  const sub = $("hourlySub");
 
-  // Feature 4: supply chain actions
-  $("actionsBox").hidden = false;
-  $("actionGrid").innerHTML = d.actions.map((a,i) =>
-    `<div><b>${String(i+1).padStart(2,"0")}</b>${a}</div>`).join("");
+  if (!hours.length) {
+    panel.classList.add("unavailable");
+    chartScroll.hidden = true;
+    strip.hidden = true;
+    notice.hidden = false;
+    notice.textContent = d.notice || "Hourly forecast is temporarily unavailable for this place.";
+    if (sub) sub.textContent = "Hour-by-hour outlook is not available right now.";
+    return;
+  }
 
-  // Feature 3: explainable AI
-  $("explainBox").hidden = false;
-  $("factorGrid").innerHTML = d.explanation.map(f => {
-    const icon = f.status === "high" ? "🔴" : f.status === "low" ? "🔵" : "⚪";
-    return `<div><b>${icon} ${f.feature}</b>${f.value}${typeof f.value === "number" ? "" : ""}
-      <div class="bar"><i style="width:${f.importance}%"></i></div>
-      <small>${f.importance}% importance · ${f.status}</small></div>`;
+  panel.classList.remove("unavailable");
+  chartScroll.hidden = false;
+  strip.hidden = false;
+  notice.hidden = true;
+  if (sub) sub.textContent = `${hours[0].full_label || "Now"} to ${hours[hours.length - 1].full_label || ""} · local time at ${d.place.name}`.replace(/^ · /, "");
+
+  renderChart(hours);
+
+  strip.innerHTML = hours.map((h, i) => {
+    const level = riskClass(h.risk);
+    return `<div class="hour-card ${level}${i === 0 ? " now" : ""}" title="${esc(h.full_label)} · ${esc(h.conditions || "")}">` +
+      `<span class="hour-time">${i === 0 ? "Now" : esc(h.hour_label)}</span>` +
+      `<span class="hour-icon">${iconSvg(h.icon, h.conditions)}</span>` +
+      `<b class="hour-temp">${temp(h.temperature)}</b>` +
+      `<span class="hour-rain">${DROPLET_SVG}${fmt(h.precip_prob, 0)}%</span>` +
+      `<span class="hour-risk"><i class="risk-dot ${level}"></i>${riskWord(level)}</span>` +
+      `</div>`;
   }).join("");
 }
 
-async function getJSON(url, tries = 2) {
-  let last;
-  for (let i = 0; i < tries; i++) {
-    try {
-      const r = await fetch(url);
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
-      return d;
-    } catch (e) {
-      last = e;
-      if (i < tries - 1) await new Promise(res => setTimeout(res, 2500));
+/* ------------------------------------------------------------------ */
+/* Hourly SVG chart                                                    */
+/* ------------------------------------------------------------------ */
+function smoothPath(points, top, bottom) {
+  if (!points.length) return "";
+  const clamp = (v) => Math.max(top, Math.min(bottom, v));
+  let d = `M${points[0].x.toFixed(1)},${points[0].y.toFixed(1)}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i - 1] || points[i];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[i + 2] || p2;
+    const c1x = p1.x + (p2.x - p0.x) / 6;
+    const c1y = clamp(p1.y + (p2.y - p0.y) / 6);
+    const c2x = p2.x - (p3.x - p1.x) / 6;
+    const c2y = clamp(p2.y - (p3.y - p1.y) / 6);
+    d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
+function renderChart(hours) {
+  const svg = $("hourlyChart");
+  const tip = $("chartTip");
+  const n = hours.length;
+  const W = 760, H = 260, L = 46, R = 18, T = 30, B = 46;
+  const plotW = W - L - R, plotH = H - T - B, baseY = T + plotH;
+
+  tip.hidden = true;
+
+  const temps = hours.map(h => (isNum(h.temperature) ? Number(h.temperature) : 0));
+  let minT = Math.min(...temps), maxT = Math.max(...temps);
+  if (maxT - minT < 1) { maxT += 0.5; minT -= 0.5; }
+  else { const pad = Math.max(1, (maxT - minT) * 0.18); maxT += pad; minT -= pad; }
+
+  const step = n > 1 ? plotW / (n - 1) : 0;
+  const X = (i) => (n > 1 ? L + i * step : L + plotW / 2);
+  const Y = (v) => T + ((maxT - v) / (maxT - minT)) * plotH;
+
+  const points = hours.map((h, i) => ({ x: X(i), y: Y(temps[i]) }));
+  const linePath = smoothPath(points, T, baseY);
+  const areaPath = n > 1
+    ? `${linePath} L${X(n - 1).toFixed(1)},${baseY} L${X(0).toFixed(1)},${baseY} Z`
+    : "";
+
+  // Horizontal grid + y-axis temperature labels
+  let grid = "";
+  for (let k = 0; k <= 3; k++) {
+    const value = maxT - ((maxT - minT) * k) / 3;
+    const y = Y(value);
+    grid += `<line class="chart-grid" x1="${L}" y1="${y.toFixed(1)}" x2="${W - R}" y2="${y.toFixed(1)}"/>` +
+      `<text class="axis-label" x="${L - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end">${Math.round(value)}°</text>`;
+  }
+
+  // Rain chance bars (drawn behind the temperature line)
+  const barW = Math.max(5, Math.min(16, step * 0.42));
+  const bars = hours.map((h, i) => {
+    const p = Math.max(0, Math.min(100, isNum(h.precip_prob) ? Number(h.precip_prob) : 0));
+    const bh = (p / 100) * plotH * 0.55;
+    if (bh < 1.5) return "";
+    return `<rect class="rain-bar" x="${(X(i) - barW / 2).toFixed(1)}" y="${(baseY - bh).toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="3"/>`;
+  }).join("");
+
+  const dots = hours.map((h, i) => {
+    const level = riskClass(h.risk);
+    const r = i === 0 ? 4.8 : 3.5;
+    return `<circle class="temp-dot ${level}${i === 0 ? " now" : ""}" cx="${X(i).toFixed(1)}" cy="${Y(temps[i]).toFixed(1)}" r="${r}"/>`;
+  }).join("");
+
+  // X-axis time labels: about 8 across the chart
+  const labelEvery = Math.max(1, Math.ceil(n / 8));
+  const labelIdx = new Set([0]);
+  for (let i = labelEvery; i < n; i += labelEvery) labelIdx.add(i);
+  if (n > 1) labelIdx.add(n - 1);
+  const sortedLabels = [...labelIdx].sort((a, b) => a - b).filter((i, pos, arr) => !(i === n - 1 && arr[pos - 1] != null && i - arr[pos - 1] < labelEvery / 2 && i !== 0));
+  const xLabels = sortedLabels.map(i => {
+    const anchor = i === 0 ? "start" : (i === n - 1 ? "end" : "middle");
+    return `<text class="axis-label x-label" x="${X(i).toFixed(1)}" y="${H - 14}" text-anchor="${anchor}">${i === 0 ? "Now" : esc(hours[i].hour_label)}</text>`;
+  }).join("");
+
+  const minTemp = Math.min(...temps), maxTemp = Math.max(...temps);
+  const maxRain = Math.max(0, ...hours.map(h => (isNum(h.precip_prob) ? Number(h.precip_prob) : 0)));
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("aria-label",
+    `Hourly forecast for the next ${n} hours. Temperature between ${Math.round(minTemp)} and ${Math.round(maxTemp)} degrees Celsius, peak rain chance ${Math.round(maxRain)} percent.`);
+  svg.innerHTML =
+    `<defs>` +
+      `<linearGradient id="csTempFill" x1="0" y1="0" x2="0" y2="1">` +
+        `<stop offset="0%" stop-color="#f5b942" stop-opacity=".28"/><stop offset="100%" stop-color="#f5b942" stop-opacity="0"/>` +
+      `</linearGradient>` +
+      `<linearGradient id="csRainFill" x1="0" y1="0" x2="0" y2="1">` +
+        `<stop offset="0%" stop-color="#6fc3ff" stop-opacity=".55"/><stop offset="100%" stop-color="#6fc3ff" stop-opacity=".14"/>` +
+      `</linearGradient>` +
+    `</defs>` +
+    grid + bars +
+    (areaPath ? `<path class="temp-area" d="${areaPath}" fill="url(#csTempFill)"/>` : "") +
+    (areaPath ? `<path class="temp-line" d="${linePath}"/>` : "") +
+    dots + xLabels +
+    `<line class="chart-cursor" id="chartCursor" x1="0" y1="${T}" x2="0" y2="${baseY}" style="display:none"/>` +
+    `<circle class="chart-active-dot" id="chartActiveDot" cx="0" cy="0" r="5.2" style="display:none"/>`;
+
+  // Draw the temperature line from left to right (skipped for reduced motion).
+  const line = svg.querySelector(".temp-line");
+  if (line && !reduceMotion && typeof line.getTotalLength === "function") {
+    const len = line.getTotalLength();
+    line.style.strokeDasharray = String(len);
+    line.style.strokeDashoffset = String(len);
+    void line.getBoundingClientRect();
+    line.style.transition = "stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1)";
+    line.style.strokeDashoffset = "0";
+  }
+
+  // Interactive tooltip (pointer + touch)
+  const box = $("chartBox");
+  const cursor = svg.querySelector("#chartCursor");
+  const activeDot = svg.querySelector("#chartActiveDot");
+  let hoverIdx = -1;
+
+  const hideTip = () => {
+    hoverIdx = -1;
+    tip.hidden = true;
+    if (cursor) cursor.style.display = "none";
+    if (activeDot) activeDot.style.display = "none";
+  };
+  const positionTip = () => {
+    if (hoverIdx < 0) return;
+    const boxRect = box.getBoundingClientRect();
+    const svgRect = svg.getBoundingClientRect();
+    const cxPx = (X(hoverIdx) / W) * svgRect.width + (svgRect.left - boxRect.left);
+    const tipW = tip.offsetWidth || 190;
+    const half = tipW / 2 + 8;
+    const maxX = Math.max(half, boxRect.width - half);
+    tip.style.left = Math.max(half, Math.min(maxX, cxPx)) + "px";
+    tip.style.top = "6px";
+  };
+  const moveTip = (evt) => {
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width) return;
+    const vbX = ((evt.clientX - rect.left) / rect.width) * W;
+    let idx = n > 1 ? Math.round((vbX - L) / step) : 0;
+    idx = Math.max(0, Math.min(n - 1, idx));
+    if (idx !== hoverIdx) {
+      hoverIdx = idx;
+      const h = hours[idx];
+      const cx = X(idx), cy = Y(temps[idx]);
+      if (cursor) { cursor.setAttribute("x1", cx.toFixed(1)); cursor.setAttribute("x2", cx.toFixed(1)); cursor.style.display = "block"; }
+      if (activeDot) { activeDot.setAttribute("cx", cx.toFixed(1)); activeDot.setAttribute("cy", cy.toFixed(1)); activeDot.style.display = "block"; }
+      tip.innerHTML = `<b>${esc(h.full_label)}</b>` +
+        `<span>${tempC(h.temperature)} · ${esc(h.conditions || "—")}</span>` +
+        `<span>Rain ${fmt(h.precip_prob, 0)}% · ${fmt(h.precip, 1)} mm</span>` +
+        `<span>Wind ${fmt(h.wind_speed, 1)} km/h${isNum(h.wind_gust) ? " · gust " + fmt(h.wind_gust, 1) : ""}</span>` +
+        `<span class="tip-risk ${riskClass(h.risk)}">${riskWord(h.risk)} risk</span>`;
+      tip.hidden = false;
     }
+    positionTip();
+  };
+
+  svg.onpointermove = moveTip;
+  svg.onpointerdown = moveTip;
+  svg.onpointerleave = hideTip;
+  svg.onpointercancel = hideTip;
+  $("chartScroll").onscroll = hideTip;
+}
+
+/* ------------------------------------------------------------------ */
+/* 7-day forecast                                                      */
+/* ------------------------------------------------------------------ */
+function renderDaily(d) {
+  const days = Array.isArray(d.daily) ? d.daily.slice(0, 7) : [];
+  const grid = $("dayGrid");
+  if (!days.length) { grid.innerHTML = '<p class="muted">7-day forecast is unavailable right now.</p>'; return; }
+
+  const lows = days.map(x => (isNum(x.temp_min) ? Number(x.temp_min) : Infinity));
+  const highs = days.map(x => (isNum(x.temp_max) ? Number(x.temp_max) : -Infinity));
+  const weekMin = Math.min(...lows), weekMax = Math.max(...highs);
+  const span = Math.max(1, weekMax - weekMin);
+
+  grid.innerHTML = days.map((day, i) => {
+    const level = riskClass(day.risk && day.risk.level);
+    const lo = isNum(day.temp_min) ? Number(day.temp_min) : weekMin;
+    const hi = isNum(day.temp_max) ? Number(day.temp_max) : weekMax;
+    const left = Math.max(0, Math.min(100, ((lo - weekMin) / span) * 100));
+    const width = Math.max(6, Math.min(100 - left, ((hi - lo) / span) * 100));
+    return `<article class="panel day-card ${level} reveal" style="--d:${(i * 0.05).toFixed(2)}s">` +
+      `<div class="day-top"><b>${esc(day.weekday)}</b><span>${esc(day.date_label)}</span></div>` +
+      `<div class="day-icon">${iconSvg(day.icon, day.conditions)}</div>` +
+      `<p class="day-cond">${esc(day.conditions || "—")}</p>` +
+      `<div class="day-temps"><b>${temp(day.temp_max)}</b><span>${temp(day.temp_min)}</span></div>` +
+      `<div class="range-track" aria-hidden="true"><i class="range-fill" style="left:${left.toFixed(1)}%;width:${width.toFixed(1)}%"></i></div>` +
+      `<div class="day-foot">` +
+        `<span class="rain-chance">${DROPLET_SVG}${fmt(day.precip_prob, 0)}%</span>` +
+        `<span class="badge-risk ${level}">${riskWord(level)}</span>` +
+      `</div>` +
+      `<p class="day-wind">${fmt(day.wind_speed, 0)} km/h wind</p>` +
+      `</article>`;
+  }).join("");
+}
+
+/* ------------------------------------------------------------------ */
+/* Future risk                                                         */
+/* ------------------------------------------------------------------ */
+function summaryCard(opts) {
+  const { kicker, title, subtitle, risk, delay = "0s" } = opts;
+  if (!risk) {
+    return `<article class="panel risk-card unavailable reveal" style="--d:${delay}">` +
+      `<div class="risk-head"><div><p class="eyebrow">${esc(kicker)}</p><h3>${esc(title)}</h3><p class="muted">${esc(subtitle)}</p></div></div>` +
+      `<p class="risk-summary">${esc(opts.empty || "This check is not available right now.")}</p></article>`;
   }
-  throw last;
+  const level = riskClass(risk.level);
+  const reasons = (risk.reasons || []).map(r => `<li>${esc(r)}</li>`).join("");
+  return `<article class="panel risk-card ${level} reveal" style="--d:${delay}">` +
+    `<div class="risk-head">` +
+      `<div><p class="eyebrow">${esc(kicker)}</p><h3>${esc(title)}</h3><p class="muted">${esc(subtitle)}</p></div>` +
+      `<span class="badge-risk ${level}">${riskWord(level)}</span>` +
+    `</div>` +
+    `<div class="score-row">` +
+      `<div class="score-track" role="img" aria-label="Risk score ${Math.round(risk.score)} out of 100"><div class="score-fill ${level}" data-width="${Math.round(risk.score)}"></div></div>` +
+      `<b class="score-num">${Math.round(risk.score)}<small>/100</small></b>` +
+    `</div>` +
+    `<p class="risk-summary">${esc(risk.summary || "")}</p>` +
+    `<div class="risk-block"><span class="risk-label">Why</span><ul class="risk-reasons">${reasons}</ul></div>` +
+    `<div class="risk-action"><span class="risk-label">Recommended action</span><p>${esc(risk.action || "")}</p></div>` +
+    `</article>`;
 }
 
-/* One shared request for map + board, reused for 60s, so the page does not
-   fetch the same 10-city board twice on first load. */
-let boardCache = { key: "", data: null, at: 0 };
-let boardPending = null;
-async function fetchBoard(force = false) {
-  const key = scenario;
-  if (!force && boardCache.key === key && Date.now() - boardCache.at < 60000) return boardCache.data;
-  // If the map already asked for this scenario, share that request.
-  if (!force && boardPending && boardPending.key === key) return boardPending.promise;
-  const promise = getJSON(`${API}/riskboard?scenario=${key}`).then(d => {
-    boardCache = { key, data: d, at: Date.now() };
-    return d;
-  }).finally(() => { if (boardPending && boardPending.promise === promise) boardPending = null; });
-  boardPending = { key, promise };
-  return promise;
-}
+function renderRisk(d) {
+  const risk = d.risk || {};
+  const notice = $("riskNotice");
+  if (d.notice) { notice.hidden = false; notice.textContent = d.notice; }
+  else { notice.hidden = true; notice.textContent = ""; }
 
-/* Feature 2: interactive India map - risk-coloured, annotated */
-let mapRisk = {};
-let scenario = "current";
-async function loadMap() {
-  try {
-    const d = await getJSON(`${API}/cities`);
-    let board = null;
-    try { board = await fetchBoard(); } catch (e) { board = null; }
-    mapRisk = {};
-    if (board) (board.cities || []).forEach(c => mapRisk[c.city] = c);
-    const g = $("markers");
-    g.innerHTML = d.cities.map(c => {
-      const row = mapRisk[c.name];
-      const rk = row ? row.risk : "unknown";
-      const tmp = row ? Math.round(row.temperature) : null;
-      const colour = rk === "low" ? "#3ddc97" : rk === "medium" ? "#f5b942" : rk === "high" ? "#ff5a6e" : "#9aa6b2";
-      return `<g class="city-marker" data-city="${c.name}" style="cursor:pointer">
-        <circle class="pulse" cx="${c.x}" cy="${c.y}" r="1.5" stroke="${colour}"/>
-        <circle class="marker ${rk}" cx="${c.x}" cy="${c.y}" r="2.1"/>
-        <text class="marker-label" x="${c.x+2.8}" y="${c.y-0.5}">${c.name}</text>
-        <text class="marker-temp" x="${c.x+2.8}" y="${c.y+1.7}">${tmp === null ? "—" : tmp + "°C · " + rk.toUpperCase()}</text>
-      </g>`;
-    }).join("");
-    g.querySelectorAll(".city-marker").forEach(el => el.addEventListener("click", () => selectCity(el.dataset.city)));
-    if (!board) $("mapInfo").textContent = "Live risk colours unavailable right now — pick a city to load its weather.";
-    if ($("scNote")) $("scNote").textContent = scenario === "stress"
-      ? "STRESS TEST — real weather +12°C and 6× rainfall. This is a scenario, not a current observation."
-      : "Showing real current conditions from Open-Meteo — the stress test adds +12 °C and heavier rain, a labelled scenario, not today's weather.";
-  } catch(e) { $("mapInfo").textContent = "Map data unavailable."; }
-}
+  $("riskSummary").innerHTML =
+    summaryCard({
+      kicker: "Hour-by-hour check",
+      title: "Next 24 hours",
+      subtitle: "Worst hour between now and this time tomorrow",
+      risk: risk.next_24h,
+      empty: "Hourly forecast is temporarily unavailable, so the next-24-hour risk cannot be calculated right now. The 7-day risk below still uses the daily forecast.",
+      delay: "0s",
+    }) +
+    summaryCard({
+      kicker: "Day-by-day check",
+      title: "Next 7 days",
+      subtitle: "Worst day in the 7-day forecast",
+      risk: risk.next_7d,
+      empty: "7-day risk is not available right now.",
+      delay: "0.08s",
+    });
 
-async function selectCity(city) {
-  document.querySelectorAll(".marker").forEach(m => m.classList.remove("active"));
-  const el = document.querySelector(`.city-marker[data-city="${city}"] .marker`);
-  if (el) el.classList.add("active");
-  $("mapCityTitle").textContent = city;
-  $("mapInfo").textContent = "Loading real weather…";
-  try {
-    const r = await fetch(`${API}/weather?city=${encodeURIComponent(city)}`), d = await r.json();
-    if (!r.ok) throw new Error(d.error);
-    $("mapInfo").textContent = `Observed ${fmtStamp(d.observed_at)} · ${d.source}`;
-    if ($("staleWarn")) $("staleWarn").hidden = true;
-    $("mapWeather").innerHTML = `
-      <div>Temp<b>${d.temperature}°C</b></div><div>Humidity<b>${d.humidity}%</b></div>
-      <div>Rain<b>${d.rainfall}mm</b></div><div>Wind<b>${d.wind_speed}km/h</b></div>
-      <div class="src">${d.source} · observed ${fmtStamp(d.observed_at)}</div>`;
-    renderForecast(city, d);
-    $("city").value = city;
-    applyWeather(d);
-    runPrediction();
-    $("mapPredict").onclick = () => { runPrediction(); };
-  } catch(e) {
-    $("mapInfo").textContent = "Live weather unavailable for this city.";
-    if ($("staleWarn")) {
-      $("staleWarn").hidden = false;
-      $("staleWarn").textContent = "STALE DATA — live weather unavailable for this city.";
-    }
-  }
-}
+  const days = Array.isArray(d.daily) ? d.daily.slice(0, 7) : [];
+  $("riskDays").innerHTML = days.map((day, i) => {
+    const r = day.risk || {};
+    const level = riskClass(r.level);
+    const reasons = (r.reasons || []).map(x => `<li>${esc(x)}</li>`).join("");
+    return `<article class="panel risk-day ${level} reveal" style="--d:${(i * 0.04).toFixed(2)}s">` +
+      `<div class="risk-day-head"><div><b>${esc(day.weekday)}</b><span>${esc(day.date_label)}</span></div>` +
+      `<span class="badge-risk ${level}">${riskWord(level)}</span></div>` +
+      `<ul class="risk-reasons">${reasons}</ul>` +
+      `<p class="risk-day-action"><span class="risk-label">Do</span> ${esc(r.action || "")}</p>` +
+      `</article>`;
+  }).join("") || '<p class="muted">Day-by-day risk is unavailable right now.</p>';
 
-/* Feature 9: shareable link + history + export */
-function saveHistory(d) {
-  try {
-    const list = JSON.parse(localStorage.getItem("cs_history") || "[]");
-    list.unshift({ time: new Date().toLocaleTimeString(), risk: d.risk,
-      city: currentInputs().city, conf: d.confidence });
-    localStorage.setItem("cs_history", JSON.stringify(list.slice(0,5)));
-    renderHistory();
-  } catch(e) {}
-}
+  const rules = Array.isArray(risk.rules) ? risk.rules : [];
+  $("rulesGrid").innerHTML = rules.map(rule =>
+    `<div class="rule"><b>${esc(rule.label)}</b><span>${esc(rule.rule)}</span><small>${esc(rule.detail)}</small></div>`
+  ).join("");
 
-function renderHistory() {
-  try {
-    const list = JSON.parse(localStorage.getItem("cs_history") || "[]");
-    if (!list.length) { $("historyList").innerHTML = '<p class="muted">No predictions yet — run one above.</p>'; return; }
-    $("historyList").innerHTML = list.map(h => `
-      <div class="history-item"><span>${h.time} · ${h.city}</span>
-        <span><b class="${riskClass(h.risk)}" style="color:inherit">${h.risk.toUpperCase()}</b> · ${Math.round(h.conf*100)}%</span></div>`).join("");
-  } catch(e) {}
-}
-
-function shareLink() {
-  const v = currentInputs(), p = new URLSearchParams();
-  ["temperature","humidity","rainfall","co2_level","wind_speed"].forEach(k => p.set(k, v[k]));
-  p.set("season", v.season); p.set("region", v.region); p.set("city", v.city);
-  const url = location.origin + location.pathname + "?" + p.toString();
-  navigator.clipboard.writeText(url).then(() => {
-    $("shareMsg").textContent = "✓ Link copied — open it to see this exact prediction.";
-  }).catch(() => { $("shareMsg").textContent = "Copy failed: " + url; });
-}
-
-function exportCSV() {
-  const v = currentInputs();
-  let csv = "type,key,value,risk,confidence\n";
-  ["temperature","humidity","rainfall","co2_level","wind_speed","season","region"].forEach(k =>
-    csv += `input,${k},${v[k]},,\n`);
-  csv += `result,risk,${$("risk").textContent},${$("risk").textContent},${$("conf").textContent}\n`;
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv"}));
-  a.download = "climateshield_prediction.csv"; a.click();
-  $("shareMsg").textContent = "✓ CSV downloaded.";
-}
-
-function applyUrlParams() {
-  const p = new URLSearchParams(location.search);
-  if (!p.has("temperature")) return;
-  // Shared links carry their own values into the live input store.
-  const num = k => (p.has(k) && p.get(k) !== "" ? parseFloat(p.get(k)) : null);
-  live.temperature = num("temperature");
-  live.humidity = num("humidity");
-  live.rainfall = num("rainfall");
-  live.wind_speed = num("wind_speed");
-  if (p.has("season")) live.season = p.get("season");
-  if (p.has("region")) live.region = p.get("region");
-  if (p.has("city")) $("city").value = p.get("city");
-  setLiveReadout();
-  // These numbers came from the link, not from live weather. Say so.
-  if ($("autoHead")) {
-    $("autoHead").textContent = "🔗 Shared-link values — not live weather";
-    $("autoHead").style.color = "var(--gold)";
-  }
-  setTimeout(runPrediction, 400);
-}
-
-/* Feature 8: Live Risk Board */
-async function loadBoard(force = false) {
-  $("boardGrid").innerHTML = '<p class="muted">Loading live risk for all cities…</p>';
-  try {
-    const d = await fetchBoard(force === true);
-    $("boardTime").textContent = `Updated ${new Date().toLocaleTimeString()} · ${d.source}`;
-    $("boardGrid").innerHTML = d.cities.map(c => `
-      <div class="board-card" data-city="${c.city}">
-        <div class="city">${c.city}</div>
-        <div class="wx">${c.temperature}°C · ${c.humidity}% · ${c.rainfall}mm</div>
-        <span class="badge-risk ${c.risk}">${c.risk}</span>
-        <div class="wx">${Math.round(c.confidence*100)}% confidence</div>
-        <div class="wx">${c.source || "Open-Meteo live"} · ${fmtStamp(c.observed_at)}</div>
-      </div>`).join("");
-    $("boardGrid").querySelectorAll(".board-card").forEach(el =>
-      el.addEventListener("click", () => { selectCity(el.dataset.city);
-        document.getElementById("predict").scrollIntoView({behavior:"smooth"}); }));
-  } catch(e) { $("boardGrid").innerHTML = '<p class="muted">Board unavailable: '+e.message+'</p>'; }
-}
-
-/* Feature 10: accuracy breakdown */
-async function loadAccuracy() {
-  try {
-    const r = await fetch(`${API}/metrics`), d = await r.json();
-    if (!r.ok) throw new Error(d.error);
-    $("accBig").textContent = (() => {
-      const pct = d.accuracy * 100;
-      return (Math.abs(pct - Math.round(pct)) < 0.005 ? Math.round(pct) : pct.toFixed(2)) + "%";
-    })();
-    $("accDetail").textContent = `Rule fidelity on ${d.test_records.toLocaleString("en-US")} held-out real records.`;
-    $("accClasses").innerHTML = d.per_class.map(c => `
-      <div class="acc-row"><span>${c.class}</span><div class="track"><div class="fill" style="width:${c.f1*100}%;background:var(--gold)"></div></div><span>F1 ${(c.f1*100).toFixed(1)}%</span></div>`).join("");
-  } catch(e) { $("accBig").textContent = "—"; $("accDetail").textContent = "Metrics unavailable."; }
-}
-
-/* Professional PDF report export - handled in pdf_report.js */
-function exportPDF() {
-  if (typeof window.exportClimateReport === "function") {
-    window.exportClimateReport();
-  } else {
-    $("shareMsg").textContent = "PDF module still loading - try again shortly.";
-  }
-}
-
-/* Proof of real data */
-async function loadProof() {
-  try {
-    const r = await fetch(`${API}/sample`), d = await r.json();
-    if (!r.ok) throw new Error(d.error);
-    $("proofMeta").textContent = `${d.total_records.toLocaleString()} real records · ${d.cities} cities · ${d.date_range[0]} to ${d.date_range[1]} · 2 sources: Open-Meteo + Kaggle (both CC BY 4.0)`;
-    $("sampleRows").innerHTML = d.sample.map(s => `
-      <div class="row"><span>${s.date}</span> ${s.City || s.city} | ${s.temperature}°C | ${s.humidity}% | ${s.rainfall}mm | ${s.wind_speed}km/h | <b>${s.climate_risk}</b> <span>[${s.source}]</span></div>`).join("");
-  } catch(e) { $("proofMeta").textContent = "Data proof unavailable."; }
-}
-
-function animateCounters() {
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // Whole numbers use thousand separators (18,270), so the final value is readable.
-  const fmt = (v, dec) => dec ? v.toFixed(dec) : Math.round(v).toLocaleString("en-US");
-  document.querySelectorAll("[data-count]").forEach(el => {
-    const t = parseFloat(el.dataset.count), dec = parseInt(el.dataset.dec || "0");
-    if (reduce) { el.textContent = fmt(t, dec); return; }
-    let s = null;
-    const step = ts => {
-      if (!s) s = ts;
-      const p = Math.min((ts-s)/1300,1), e = 1-Math.pow(1-p,3);
-      el.textContent = fmt(t*e, dec);
-      if (p<1) requestAnimationFrame(step); else el.textContent = fmt(t, dec);
-    };
-    requestAnimationFrame(step);
+  // Animate the score bars from 0 to their value (CSS transition handles reduced motion).
+  requestAnimationFrame(() => {
+    document.querySelectorAll("#riskSummary .score-fill").forEach(el => {
+      el.style.width = Math.max(0, Math.min(100, Number(el.dataset.width) || 0)) + "%";
+    });
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* Reveal-on-scroll                                                    */
+/* ------------------------------------------------------------------ */
+let revealObserver = null;
+function setupReveal() {
+  if (reduceMotion || !("IntersectionObserver" in window)) {
+    revealObserver = null;
+    return;
+  }
+  revealObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const el = entry.target;
+        el.classList.add("visible");
+        revealObserver.unobserve(el);
+        // After the staggered reveal finishes, drop the delay so hover effects stay quick.
+        window.setTimeout(() => el.classList.add("settled"), 800);
+      }
+    });
+  }, { threshold: 0.08, rootMargin: "0px 0px -24px 0px" });
+}
+
+function observeReveals(root) {
+  const nodes = (root || document).querySelectorAll(".reveal:not(.visible):not(.observed)");
+  if (reduceMotion || !revealObserver) {
+    nodes.forEach(el => { el.classList.add("visible", "settled"); });
+    return;
+  }
+  nodes.forEach(el => { el.classList.add("observed"); revealObserver.observe(el); });
+}
+
+/* ------------------------------------------------------------------ */
+/* Chip highlight + view states                                        */
+/* ------------------------------------------------------------------ */
+function markChip(query) {
+  const place = query && query.place ? query.place : null;
+  document.querySelectorAll("#chips .chip").forEach(chip => {
+    chip.classList.toggle("active", !!place && chip.dataset.place === place);
+  });
+}
+
+function setView(state) {
+  const loading = state === "loading";
+  const error = state === "error";
+  const ready = state === "ready";
+  $("loading").hidden = !loading;
+  $("loading").setAttribute("aria-hidden", loading ? "false" : "true");
+  $("error").hidden = !error;
+  $("dashboard").hidden = !ready;
+}
+
+function setStatus(text) {
+  $("status").textContent = text || "";
+}
+
+/* ------------------------------------------------------------------ */
+/* Loading data                                                        */
+/* ------------------------------------------------------------------ */
+function requestUrl(query) {
+  const params = new URLSearchParams();
+  if (query.place) params.set("place", query.place);
+  else { params.set("lat", query.lat); params.set("lon", query.lon); }
+  return `${API}/weather?${params.toString()}`;
+}
+
+function updateUrl(query) {
+  try {
+    const url = new URL(window.location.href);
+    url.search = "";
+    if (query.place) url.searchParams.set("place", query.place);
+    else { url.searchParams.set("lat", query.lat); url.searchParams.set("lon", query.lon); }
+    window.history.replaceState(null, "", url.toString());
+  } catch (err) { /* URL sync is optional */ }
+}
+
+async function load(query, opts = {}) {
+  lastQuery = query;
+  const label = opts.label || query.place || "your location";
+
+  if (currentRequest) currentRequest.abort();
+  const controller = new AbortController();
+  currentRequest = controller;
+  const requestId = ++latestRequestId;
+
+  setView("loading");
+  $("loadingPlace").textContent = `Loading live weather for ${label}…`;
+  setStatus(`Loading live weather for ${label}…`);
+  $("errorText").textContent = "";
+  markChip(query);
+
+  try {
+    const response = await fetch(requestUrl(query), { signal: controller.signal, headers: { Accept: "application/json" } });
+    let data = null;
+    try { data = await response.json(); } catch (err) { data = null; }
+    if (requestId !== latestRequestId) return;
+    if (!response.ok) {
+      throw new Error((data && data.error) || `The weather request failed (error ${response.status}). Please try again.`);
+    }
+    if (!data || !data.current || !data.daily) {
+      throw new Error("The weather service sent an incomplete response. Please try again.");
+    }
+
+    try {
+      render(data);
+    } catch (renderErr) {
+      console.error("Weather render failed:", renderErr);
+      throw new Error("The weather data came back in an unexpected form. Please try again.");
+    }
+    setView("ready");
+    observeReveals($("dashboard"));
+    updateUrl(query);
+    const name = (data.place && data.place.name) || label;
+    setStatus(`Showing live weather for ${name} · updated ${data.current.observed_full || data.current.observed_label || ""} local time.`);
+    if (opts.scroll) {
+      const target = $("alertBox");
+      if (target && target.scrollIntoView) target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    }
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+    if (requestId !== latestRequestId) return;
+    const message = (err && err.message) ? err.message : "Something went wrong while loading the weather. Please try again.";
+    $("errorText").textContent = message;
+    setView("error");
+    setStatus("Could not load the weather. " + message);
+    observeReveals($("error"));
+  } finally {
+    if (currentRequest === controller) currentRequest = null;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Events                                                              */
+/* ------------------------------------------------------------------ */
+function submitTypedPlace() {
+  const input = $("placeInput");
+  const place = input.value.replace(/\s+/g, " ").trim();
+  if (!place) {
+    setStatus("Type a village, town, city or address first.");
+    input.focus();
+    return;
+  }
+  if (place.length > 100) {
+    setStatus("That place name is too long. Please keep it under 100 characters.");
+    return;
+  }
+  load({ place }, { scroll: true });
+}
+
+function useMyLocation() {
+  if (!navigator.geolocation) {
+    setStatus("Your browser does not share location. Search for a village, town or city instead.");
+    return;
+  }
+  const btn = $("locBtn");
+  btn.disabled = true;
+  const original = btn.innerHTML;
+  btn.textContent = "Finding you…";
+  setStatus("Getting your location…");
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      btn.disabled = false;
+      btn.innerHTML = original;
+      const lat = Number(pos.coords.latitude).toFixed(4);
+      const lon = Number(pos.coords.longitude).toFixed(4);
+      $("placeInput").value = "";
+      load({ lat, lon }, { label: "your location", scroll: true });
+    },
+    (err) => {
+      btn.disabled = false;
+      btn.innerHTML = original;
+      const code = err && err.code;
+      if (code === 1) setStatus("Location permission was blocked. Search for your village, town or city instead.");
+      else if (code === 3) setStatus("Finding your location took too long. Please try again or search instead.");
+      else setStatus("Your location is not available right now. Search for your village, town or city instead.");
+    },
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+  );
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  $("form").addEventListener("submit", runPrediction);
-  $("fetchBtn").addEventListener("click", () => fetchWeather().then(d => { if (d) runPrediction(); }));
-  $("city").addEventListener("change", () => fetchWeather().then(d => { if (d) runPrediction(); }));
-  // Before a map city is chosen, this button loads the dropdown city (Delhi by default).
-  $("mapPredict").onclick = () => selectCity($("city").value || "Delhi");
-  $("shareBtn").addEventListener("click", shareLink);
-  $("exportBtn").addEventListener("click", exportCSV);
-  $("pdfBtn").addEventListener("click", exportPDF);
-  $("boardRefresh").addEventListener("click", () => loadBoard(true));
-  $("scCurrent").addEventListener("click", () => {
-    scenario = "current";
-    $("scCurrent").classList.add("active"); $("scStress").classList.remove("active");
-    loadMap(); loadBoard();
+  setupReveal();
+
+  $("placeForm").addEventListener("submit", (evt) => {
+    evt.preventDefault();
+    submitTypedPlace();
   });
-  $("scStress").addEventListener("click", () => {
-    scenario = "stress";
-    $("scStress").classList.add("active"); $("scCurrent").classList.remove("active");
-    loadMap(); loadBoard();
+
+  $("chips").addEventListener("click", (evt) => {
+    const chip = evt.target.closest(".chip");
+    if (!chip) return;
+    const place = chip.dataset.place;
+    if (!place) return;
+    $("placeInput").value = place;
+    load({ place }, { scroll: true });
   });
-  animateCounters(); loadMap(); loadBoard(); loadAccuracy(); loadProof(); renderHistory();
-  // Default path is automatic: real weather + prediction, no typing. Shared links keep their exact inputs.
-  if (new URLSearchParams(location.search).has("temperature")) applyUrlParams();
-  else autoLoad();
-  setInterval(() => loadBoard(true), 60000);
+
+  $("locBtn").addEventListener("click", useMyLocation);
+
+  $("retryBtn").addEventListener("click", () => {
+    if (lastQuery) load(lastQuery);
+  });
+
+  // Start from ?place= or ?lat=&lon=, otherwise show the default place.
+  const params = new URLSearchParams(window.location.search);
+  const place = (params.get("place") || "").trim();
+  const lat = params.get("lat"), lon = params.get("lon");
+  if (place) {
+    $("placeInput").value = place;
+    load({ place });
+  } else if (isNum(lat) && isNum(lon) && Math.abs(Number(lat)) <= 90 && Math.abs(Number(lon)) <= 180) {
+    load({ lat: Number(lat).toFixed(4), lon: Number(lon).toFixed(4) }, { label: "your location" });
+  } else {
+    $("placeInput").value = DEFAULT_PLACE;
+    load({ place: DEFAULT_PLACE });
+  }
 });

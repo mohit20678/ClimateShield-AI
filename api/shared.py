@@ -1,113 +1,220 @@
-"""Shared helpers for ClimateShield AI Vercel functions."""
-import os
+"""Shared helpers for ClimateShield AI: attribution, transport and the risk rules.
+
+The future-risk score is a simple, documented rule set applied to live
+forecast values from Visual Crossing Weather. It is an early-warning signal,
+not a trained-model prediction and not a guarantee that an event happens.
+"""
 import json
-import csv
+import math
 from http.server import BaseHTTPRequestHandler
 
-BASE = os.path.dirname(os.path.abspath(__file__))
+# ---------------------------------------------------------------------------
+# Provider attribution (required by the Visual Crossing free plan)
+# ---------------------------------------------------------------------------
+PROVIDER = "Visual Crossing Weather"
+PROVIDER_URL = "https://www.visualcrossing.com/weather-api"
+ATTRIBUTION = "Weather data provided by Visual Crossing Weather"
 
-CITIES = {
-    "Delhi": {"lat": 28.6139, "lon": 77.2090, "region": "temperate", "x": 32.4, "y": 27.0},
-    "Mumbai": {"lat": 19.0760, "lon": 72.8777, "region": "tropical", "x": 18.8, "y": 58.9},
-    "Chennai": {"lat": 13.0827, "lon": 80.2707, "region": "tropical", "x": 42.1, "y": 78.9},
-    "Kolkata": {"lat": 22.5726, "lon": 88.3639, "region": "tropical", "x": 67.5, "y": 47.2},
-    "Hyderabad": {"lat": 17.3850, "lon": 78.4867, "region": "temperate", "x": 36.5, "y": 64.5},
-    "Bengaluru": {"lat": 12.9716, "lon": 77.5946, "region": "temperate", "x": 33.6, "y": 79.3},
-    "Pune": {"lat": 18.5204, "lon": 73.8567, "region": "temperate", "x": 21.9, "y": 60.7},
-    "Ahmedabad": {"lat": 23.0225, "lon": 72.5714, "region": "arid", "x": 17.8, "y": 45.7},
-    "Jaipur": {"lat": 26.9124, "lon": 75.7873, "region": "arid", "x": 28.0, "y": 32.7},
-    "Lucknow": {"lat": 26.8467, "lon": 80.9462, "region": "temperate", "x": 44.2, "y": 32.9},
+# ---------------------------------------------------------------------------
+# Rule thresholds
+# ---------------------------------------------------------------------------
+HEAT_ELEVATED, HEAT_SEVERE = 37.0, 42.0      # deg C
+RAIN_ELEVATED, RAIN_SEVERE = 30.0, 100.0     # mm (daily total or hourly amount)
+WIND_ELEVATED, WIND_SEVERE = 25.0, 45.0      # km/h (sustained wind or gust, whichever is higher)
+HUMIDITY_HIGH = 85.0                         # %
+
+RULES = [
+    {
+        "key": "heat", "label": "Heat",
+        "rule": "37\u00b0C or more is elevated (+1); 42\u00b0C or more is severe (+2)",
+        "detail": "Hourly temperature for the next 24 hours; daily high for the 7-day view.",
+    },
+    {
+        "key": "rain", "label": "Rain",
+        "rule": "30 mm or more is elevated (+1); 100 mm or more is severe (+2)",
+        "detail": "Rain amount in the hour for the next 24 hours; daily total for the 7-day view.",
+    },
+    {
+        "key": "wind", "label": "Wind",
+        "rule": "25 km/h or more is elevated (+1); 45 km/h or more is severe (+2)",
+        "detail": "Uses whichever is higher: average wind speed or wind gust.",
+    },
+    {
+        "key": "humidity", "label": "Humidity",
+        "rule": "Above 85% adds +1",
+        "detail": "Very humid air makes heat stress and spoilage more likely.",
+    },
+]
+
+# Order used both for listing reasons and for picking the main action.
+DRIVER_ORDER = ["heat", "rain", "wind", "humidity"]
+# Tie-break order for the single recommended action (severe beats elevated first).
+ACTION_PRIORITY = ["rain", "heat", "wind", "humidity"]
+
+ACTION_TEXT = {
+    "rain": "Move stock away from flood-prone routes and low-lying storage, and keep a backup route ready.",
+    "heat": "Protect heat-sensitive stock and move loading or deliveries to cooler hours.",
+    "wind": "Pause open-road or coastal shipments and secure outdoor loading areas until winds ease.",
+    "humidity": "Use dry, sealed storage and moisture-proof packaging for sensitive goods.",
+    "none": "No extra action needed right now \u2014 keep routine monitoring.",
 }
 
-SEASON = {1:"winter",2:"winter",3:"spring",4:"spring",5:"spring",
-          6:"summer",7:"summer",8:"summer",9:"fall",10:"fall",11:"fall",12:"winter"}
-
-# All 28 states. Live weather is fetched for the state capital.
-STATES = {
-    "Andhra Pradesh":     {"capital": "Amaravati",            "lat": 16.5131, "lon": 80.5165, "region": "tropical"},
-    "Arunachal Pradesh":  {"capital": "Itanagar",             "lat": 27.0844, "lon": 93.6053, "region": "temperate"},
-    "Assam":              {"capital": "Dispur",               "lat": 26.1433, "lon": 91.7898, "region": "tropical"},
-    "Bihar":              {"capital": "Patna",                "lat": 25.5941, "lon": 85.1376, "region": "tropical"},
-    "Chhattisgarh":       {"capital": "Raipur",               "lat": 21.2514, "lon": 81.6296, "region": "tropical"},
-    "Goa":                {"capital": "Panaji",               "lat": 15.4909, "lon": 73.8278, "region": "tropical"},
-    "Gujarat":            {"capital": "Gandhinagar",          "lat": 23.2156, "lon": 72.6369, "region": "arid"},
-    "Haryana":            {"capital": "Chandigarh",           "lat": 30.7333, "lon": 76.7794, "region": "arid"},
-    "Himachal Pradesh":   {"capital": "Shimla",               "lat": 31.1048, "lon": 77.1734, "region": "temperate"},
-    "Jharkhand":          {"capital": "Ranchi",               "lat": 23.3441, "lon": 85.3096, "region": "tropical"},
-    "Karnataka":          {"capital": "Bengaluru",            "lat": 12.9716, "lon": 77.5946, "region": "temperate"},
-    "Kerala":             {"capital": "Thiruvananthapuram",   "lat":  8.5241, "lon": 76.9366, "region": "tropical"},
-    "Madhya Pradesh":     {"capital": "Bhopal",               "lat": 23.2599, "lon": 77.4126, "region": "tropical"},
-    "Maharashtra":        {"capital": "Mumbai",               "lat": 19.0760, "lon": 72.8777, "region": "tropical"},
-    "Manipur":            {"capital": "Imphal",               "lat": 24.8170, "lon": 93.9368, "region": "tropical"},
-    "Meghalaya":          {"capital": "Shillong",             "lat": 25.5788, "lon": 91.8933, "region": "temperate"},
-    "Mizoram":            {"capital": "Aizawl",               "lat": 23.7271, "lon": 92.7176, "region": "tropical"},
-    "Nagaland":           {"capital": "Kohima",               "lat": 25.6751, "lon": 94.1086, "region": "temperate"},
-    "Odisha":             {"capital": "Bhubaneswar",          "lat": 20.2961, "lon": 85.8245, "region": "tropical"},
-    "Punjab":             {"capital": "Chandigarh",           "lat": 30.7333, "lon": 76.7794, "region": "temperate"},
-    "Rajasthan":          {"capital": "Jaipur",               "lat": 26.9124, "lon": 75.7873, "region": "arid"},
-    "Sikkim":             {"capital": "Gangtok",              "lat": 27.3389, "lon": 88.6065, "region": "temperate"},
-    "Tamil Nadu":         {"capital": "Chennai",              "lat": 13.0827, "lon": 80.2707, "region": "tropical"},
-    "Telangana":          {"capital": "Hyderabad",            "lat": 17.3850, "lon": 78.4867, "region": "temperate"},
-    "Tripura":            {"capital": "Agartala",             "lat": 23.8315, "lon": 91.2868, "region": "tropical"},
-    "Uttar Pradesh":      {"capital": "Lucknow",              "lat": 26.8467, "lon": 80.9462, "region": "temperate"},
-    "Uttarakhand":        {"capital": "Dehradun",             "lat": 30.3165, "lon": 78.0322, "region": "temperate"},
-    "West Bengal":        {"capital": "Kolkata",              "lat": 22.5726, "lon": 88.3639, "region": "tropical"},
-}
-
-# Everything the app can fetch weather and predict for.
-LOCATIONS = {**CITIES, **STATES}
+COMPASS = [
+    "N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
+    "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW",
+]
 
 
-def project(lat, lon):
-    """Approximate lat/lon -> India map coordinates (viewBox 0 0 100 100).
-    Affine fit on the 10 city anchors; max error 0.05 map units."""
-    return (round(-210.4779 + 3.146133 * lon, 2),
-            round(122.6236 - 3.341737 * lat, 2))
+def num(value, default=None):
+    """Convert a value to a finite float, or return default."""
+    try:
+        if value is None or value == "":
+            return default
+        out = float(value)
+        if math.isnan(out) or math.isinf(out):
+            return default
+        return out
+    except (TypeError, ValueError):
+        return default
 
 
-def season_for_month(m):
-    return SEASON.get(int(m), "summer")
+def fmt_num(value, digits=1):
+    """Format a number without trailing zeros (43.0 -> '43', 43.25 -> '43.3')."""
+    text = f"{float(value):.{digits}f}"
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text
 
 
-def risk_from_weather(temp, rain, wind, hum):
-    """Documented threshold rule; identical to tools/build_combined.py.
+def compass_text(degrees):
+    """Turn a wind direction in degrees into a compass label."""
+    d = num(degrees)
+    if d is None:
+        return ""
+    return COMPASS[int((d % 360) / 22.5 + 0.5) % 16]
 
-    Forecasts use the same rule that produced the training labels, so the
-    future timeline is rule-based risk, not a claim about real disasters.
+
+def _points(value, elevated, severe):
+    if value is None:
+        return 0
+    if value >= severe:
+        return 2
+    if value >= elevated:
+        return 1
+    return 0
+
+
+def assess_risk(temp, rain, wind, humidity):
+    """Score weather values with the documented rules.
+
+    Each driver gives 0 (safe), 1 (elevated) or 2 (severe) points; humidity
+    gives 1 point above 85%. Total points decide the level:
+        0 -> low, 1 -> medium, 2 or more -> high
+    Score (0-100) is 25 per point, capped at 100, so it lines up with the level.
     """
-    score = 0
-    if rain > 100 or temp > 42 or wind > 45:
-        score += 2
-    elif rain > 30 or temp > 37 or wind > 25:
-        score += 1
-    if hum > 85:
-        score += 1
-    return "high" if score >= 2 else ("medium" if score == 1 else "low")
+    t, r, w, h = num(temp), num(rain), num(wind), num(humidity)
+
+    driver_points = {
+        "heat": _points(t, HEAT_ELEVATED, HEAT_SEVERE),
+        "rain": _points(r, RAIN_ELEVATED, RAIN_SEVERE),
+        "wind": _points(w, WIND_ELEVATED, WIND_SEVERE),
+        "humidity": 1 if (h is not None and h > HUMIDITY_HIGH) else 0,
+    }
+
+    reasons = []
+    if driver_points["heat"] == 2:
+        reasons.append(f"Very hot: {fmt_num(t)}\u00b0C (42\u00b0C or above)")
+    elif driver_points["heat"] == 1:
+        reasons.append(f"Hot: {fmt_num(t)}\u00b0C (37\u00b0C or above)")
+
+    if driver_points["rain"] == 2:
+        reasons.append(f"Very heavy rain: {fmt_num(r)} mm (100 mm or above)")
+    elif driver_points["rain"] == 1:
+        reasons.append(f"Heavy rain: {fmt_num(r)} mm (30 mm or above)")
+
+    if driver_points["wind"] == 2:
+        reasons.append(f"Very strong wind or gust: {fmt_num(w)} km/h (45 km/h or above)")
+    elif driver_points["wind"] == 1:
+        reasons.append(f"Strong wind or gust: {fmt_num(w)} km/h (25 km/h or above)")
+
+    if driver_points["humidity"] == 1:
+        reasons.append(f"Very humid: {fmt_num(h, 0)}% (above 85%)")
+
+    total = sum(driver_points.values())
+    level = "high" if total >= 2 else ("medium" if total == 1 else "low")
+    score = min(100, total * 25)
+
+    triggered = [k for k in ACTION_PRIORITY if driver_points[k] > 0]
+    if triggered:
+        primary = sorted(triggered, key=lambda k: (-driver_points[k], ACTION_PRIORITY.index(k)))[0]
+        action = ACTION_TEXT[primary]
+    else:
+        primary = None
+        action = ACTION_TEXT["none"]
+
+    if not reasons:
+        reasons = ["Safe: temperature, rain, wind and humidity are all within limits."]
+
+    status_for = lambda p: "severe" if p >= 2 else ("elevated" if p == 1 else "safe")
+    values = {"heat": (t, "\u00b0C"), "rain": (r, " mm"), "wind": (w, " km/h"), "humidity": (h, "%")}
+    labels = {"heat": "Heat", "rain": "Rain", "wind": "Wind", "humidity": "Humidity"}
+    drivers = []
+    for key in DRIVER_ORDER:
+        value, unit = values[key]
+        drivers.append({
+            "key": key,
+            "label": labels[key],
+            "value": round(value, 1) if value is not None else None,
+            "unit": unit,
+            "points": driver_points[key],
+            "status": status_for(driver_points[key]),
+        })
+
+    return {
+        "level": level,
+        "score": score,
+        "points": total,
+        "max_points": 7,
+        "reasons": reasons,
+        "action": action,
+        "primary_driver": primary,
+        "drivers": drivers,
+    }
 
 
-def reply(self, code, obj):
+# ---------------------------------------------------------------------------
+# Tiny HTTP helpers shared by the serverless functions
+# ---------------------------------------------------------------------------
+def reply(self, code, obj, cache="no-store"):
+    """Send a JSON response. `cache` is the Cache-Control header value."""
+    body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
     self.send_response(code)
-    self.send_header("Content-Type", "application/json")
+    self.send_header("Content-Type", "application/json; charset=utf-8")
+    self.send_header("Content-Length", str(len(body)))
+    self.send_header("Cache-Control", cache)
     self.send_header("Access-Control-Allow-Origin", "*")
-    self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+    self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
     self.send_header("Access-Control-Allow-Headers", "Content-Type")
+    self.send_header("X-Content-Type-Options", "nosniff")
     self.end_headers()
-    self.wfile.write(json.dumps(obj).encode())
+    self.wfile.write(body)
 
 
 class BaseHandler(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
-        self.send_response(200)
+        self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
 
     def log_message(self, *args):
+        # Keep request logs quiet and never print query strings (they can be sensitive).
         pass
 
     def do_GET(self):
-        reply(self, 200, {"service": "ClimateShield shared helpers"})
+        reply(self, 200, {"service": "ClimateShield AI shared helpers"})
 
 
+# Vercel builds every .py file in api/ as a function, so keep a harmless handler here.
 handler = BaseHandler

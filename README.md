@@ -1,210 +1,189 @@
 <div align="center">
 
-<img src="assets_banner.gif" alt="ClimateShield AI - Live Climate Risk Intelligence" width="100%"/>
-
-<br>
-
 # 🌍 ClimateShield AI
 
-### **AI-Powered Climate Risk Prediction & Supply Chain Early Warning System**
+### **Live Weather & Future Supply-Chain Risk — for any village, town or city**
 
-**A complete full-stack web application — real data, real ML, real-time warnings.**
-
-<br>
+**Search a place → see today's weather, a 24-hour curve, a 7-day forecast and a simple risk check for the next 24 hours and next 7 days.**
 
 [![Live Site](https://img.shields.io/badge/●%20LIVE-Vercel-000000?style=for-the-badge&logo=vercel)](https://climateshield-ai-app.vercel.app/)
-[![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
-[![HTML5](https://img.shields.io/badge/HTML5-Frontend-E34F26?style=for-the-badge&logo=html5&logoColor=white)](https://developer.mozilla.org)
-[![CSS3](https://img.shields.io/badge/CSS3-Styling-1572B6?style=for-the-badge&logo=css3&logoColor=white)](https://developer.mozilla.org)
-[![JavaScript](https://img.shields.io/badge/JavaScript-UI-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](https://developer.mozilla.org)
-[![scikit-learn](https://img.shields.io/badge/scikit--learn-Model-F79320?style=for-the-badge&logo=scikit-learn&logoColor=white)](https://scikit-learn.org)
-[![License](https://img.shields.io/badge/Internship-Project%202026-4F46E5?style=for-the-badge)](https://github.com/mohit20678/ClimateShield-AI)
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
+[![HTML5](https://img.shields.io/badge/HTML5-Frontend-E34F26?style=for-the-badge&logo=html5&logoColor=white)](https://developer.mozilla.org/docs/Web/HTML)
+[![CSS3](https://img.shields.io/badge/CSS3-Styling-1572B6?style=for-the-badge&logo=css3&logoColor=white)](https://developer.mozilla.org/docs/Web/CSS)
+[![JavaScript](https://img.shields.io/badge/JavaScript-UI-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](https://developer.mozilla.org/docs/Web/JavaScript)
+[![Visual Crossing](https://img.shields.io/badge/Weather-Visual%20Crossing-1f6feb?style=for-the-badge)](https://www.visualcrossing.com/weather-api)
 
-<br>
-
-### 🚀 [👉 LIVE WEBSITE — CLICK HERE 👈](https://climateshield-ai-app.vercel.app/)
-
-<br>
-
-> *"Climate risk, before the disruption."*
+**Live site:** https://climateshield-ai-app.vercel.app/
 
 </div>
 
 ---
 
-## 🎯 What Is ClimateShield AI?
+## What the page shows
 
-Supply chains — the journey of a product from raw material to customer — are increasingly disrupted by floods, cyclones, heatwaves and extreme rain. Most businesses react **after** the damage. ClimateShield AI turns **real weather data** into **early warnings**, so businesses can act **before** disruption.
+| Section | What you get |
+|---|---|
+| **Search** | Type any village, town, city or address, tap a quick-pick chip, or use your current location. The selected place is saved in the URL (`?place=...`) so you can share or bookmark it. |
+| **Current weather** | Big temperature, condition icon, feels-like, today's high/low, humidity, rain chance, wind speed and direction, gusts, clouds, pressure, UV, visibility, sunrise and sunset. |
+| **Next 24 hours** | An interactive SVG temperature curve with rain-chance bars, risk-coloured dots, plus a scrollable 24-hour strip. |
+| **7-day forecast** | Seven daily cards with icon, condition, high/low, rain chance, wind and a temperature range bar. |
+| **Future risk** | An alert banner, a **Next 24 hours** card, a **Next 7 days** card and seven day-by-day risk cards. Each card gives a plain reason and one practical action. |
+| **How risk works** | The full rule table is shown on the page so anyone can check the result by hand. |
 
-It takes seven environmental inputs (temperature, humidity, rainfall, CO₂, wind, season, region) and instantly returns a **Low / Medium / High** risk classification with confidence, a plain-language explanation and practical supply-chain actions.
-
----
-
-## 👥 Team — Carbon Crunchers
-
-| Member | Role | GitHub |
-|--------|------|--------|
-| **Mohit Yogesh Hedau** | Machine Learning Lead — model, training pipeline, full-stack deployment | [@mohit20678](https://github.com/mohit20678) |
-| **Pranavi Udatha** | Data Science & Documentation — dataset design, reports, testing | [@PranaviUdatha](https://github.com/PranaviUdatha) |
-
-**Program:** AI/ML Internship 2026 · **1M1B Innovation Journey**
+Every section shows the source line **“Weather data provided by Visual Crossing Weather”** linked to Visual Crossing, plus when the data was fetched, observed and cached.
 
 ---
 
-## 🛠️ 9 Working Features
+## Live weather source
 
-<div align="center">
+Weather data comes from the **Visual Crossing Weather API** (Timeline endpoint) on its free plan:
 
-<table>
-<tr>
-<td align="center" width="25%"><img src="https://img.shields.io/badge/1-Live%20Weather-00d4aa?style=for-the-badge&logo=cloud&logoColor=white"/><br/><b>Real Open-Meteo weather</b><br/><sub>Fetched live for 10 major cities and all 28 states</sub></td>
-<td align="center" width="25%"><img src="https://img.shields.io/badge/2-India%20Map-00a896?style=for-the-badge&logo=map&logoColor=white"/><br/><b>Glowing neon map</b><br/><sub>Radar sweep + risk markers</sub></td>
-<td align="center" width="25%"><img src="https://img.shields.io/badge/3-Explainable%20AI-ff6b57?style=for-the-badge&logo=brain&logoColor=white"/><br/><b>Why this risk?</b><br/><sub>Plain-language reasoning</sub></td>
-<td align="center" width="25%"><img src="https://img.shields.io/badge/4-Risk%20Gauge-f5b942?style=for-the-badge&logo=speedometer&logoColor=black"/><br/><b>Animated gauge</b><br/><sub>Sweeps to risk score</sub></td>
-</tr>
-</table>
+- Free account, no payment details required.
+- Forecast up to 15 days, hourly data, metric units.
+- 30,000 records per month and 1,000 records per API query on the free plan.
+- Attribution is required — kept visible on the page and in this README.
 
-</div>
+The API key is stored **only on the server** as the `VISUAL_CROSSING_API_KEY` environment variable (in Vercel: *Project → Settings → Environment Variables → Production*). It is never sent to the browser and never committed to Git: `.env` and `.env.*` are ignored, and `.env.example` only shows the variable name.
 
+### Staying inside the free plan
 
+For each fresh place the server makes two Visual Crossing requests:
 
-| # | Feature | What it does |
-|---|---------|--------------|
-| 1 | 🌡️ **Live Weather Integration** | Fetches real current weather for 10 major cities and all 28 states (capital weather) from Open-Meteo and fills every input automatically |
-| 2 | 🗺️ **Interactive India Map** | Glowing neon map with real geographic outline, state divisions, radar sweep and risk-coloured clickable city markers |
-| 3 | 🧠 **Explainable AI** | Shows which factor drove each prediction, with importance scores and a plain-language "Why this risk?" sentence |
-| 4 | 📦 **Supply Chain Actions** | Practical, risk-specific steps — reroute shipments, buffer stock, find alternate suppliers |
-| 5 | 🚨 **Early Warning Alerts** | Colour-coded alert banner for Low / Medium / High with clear guidance |
-| 6 | 📊 **Live Risk Board** | All 10 cities' current risk, auto-refreshing every 60 seconds |
-| 7 | 🎯 **Risk Gauge** | Animated semicircular dial that sweeps to the risk score |
-| 8 | 🕘 **Prediction History** | Last 5 predictions saved in your browser |
-| 9 | 🔗 **Share & Export** | Shareable prediction link, CSV export and PDF report |
+1. **Current + daily forecast:** current conditions plus daily forecast records in one request (the page shows the first 7 days).
+2. **Hourly records:** 48 hours (today + tomorrow at the resolved coordinates) so the next 24 hours are always covered.
 
-**Plus:** Model Fidelity breakdown (real per-class F1 scores) and a **Real Data Proof** section showing unmodified CSV rows and source licence.
+Visual Crossing counts each forecast request as a single record result — the API response reports `queryCost: 1` for both requests. Results are cached for **2 hours** both in memory and at the Vercel edge (`Cache-Control: s-maxage=7200`), so a place opened repeatedly refreshes at most 12 times a day. Even under the most conservative count — 16 current/daily records + 48 hourly records = 64 records per fresh lookup — one place refreshing every 2 hours uses about 64 × 12 × 30 ≈ **23,000 records/month**, inside the 30,000-records/month free allowance. Errors (bad place, missing key, service down) are never cached.
 
 ---
 
-## 🛠️ Tech Stack
+## Future risk: simple, transparent rules
 
-| Layer | Technology |
-|-------|-----------|
-| **Frontend** | HTML5 · CSS3 · Vanilla JavaScript (no framework) |
-| **Backend** | Python · Vercel serverless functions (`http.server` handlers, no web framework) |
-| **ML Model** | Random Forest Classifier — 200 trees |
-| **Training** | scikit-learn · pandas · NumPy · joblib |
-| **Data** | 18,270 real records — Open-Meteo (10,960) + Kaggle Indian Climate Dataset (7,310), both CC BY 4.0 |
-| **Hosting** | Vercel — frontend + Python API in one project |
-| **Visualisation** | Hand-built SVG map, radar sweep, risk gauge, animated charts |
+Future risk is **not produced by a trained model or a historical dataset**. It is a small, documented rule set applied to the live forecast. For the next 24 hours, every hour is checked; for the 7-day view, every daily forecast is checked.
+
+| Rule | Elevated (+1 point) | Severe (+2 points) |
+|---|---|---|
+| **Heat** | 37 °C or more | 42 °C or more |
+| **Rain** | 30 mm or more | 100 mm or more |
+| **Wind** | 25 km/h or more | 45 km/h or more |
+| **Humidity** | above 85% adds +1 | — |
+
+- Wind uses whichever is higher: average wind speed or wind gust.
+- Next 24 hours uses hourly temperature, rain amount, wind/gust and humidity.
+- Next 7 days uses daily high temperature, daily rain total, wind/gust and humidity.
+- Points add up: **0 = Low**, **1 = Medium**, **2 or more = High**.
+- The 0–100 score is 25 per point, capped at 100, so it lines up with the level.
+- Each risk card shows the triggered reasons and **one** recommended supply-chain action based on the strongest driver (rain → heat → wind → humidity).
+
+**Honest limits:** this is an early-warning check built on a forecast, not a promise that a flood, heatwave or wind event will happen. Forecast accuracy depends on Visual Crossing, and the thresholds are deliberately simple. Treat it as a heads-up to prepare, not a guarantee.
 
 ---
 
-## 🏗️ Architecture
+## API
+
+### `GET /api/weather?place=Basuragadi%2C+Hyderabad%2C+India`
+
+or `GET /api/weather?lat=17.5890&lon=78.4480`
+
+Returns JSON with:
+
+| Key | Contents |
+|---|---|
+| `place` | Resolved name, query, latitude, longitude, timezone |
+| `current` | Current conditions, today's high/low, sunrise/sunset and `risk` for right now |
+| `hourly` | Up to 24 upcoming hourly records (place-local time labels, rain chance, wind, risk level) |
+| `daily` | 7 daily records, each with its own `risk` object |
+| `risk.next_24h` | Worst hour in the next 24 hours: level, score, reasons, action, peak time |
+| `risk.next_7d` | Worst day in the 7-day forecast: level, score, reasons, action, peak day |
+| `risk.overall` | Highest level across now, next 24 hours and next 7 days |
+| `risk.rules` | The rule table shown on the page |
+| `source` | Provider, attribution text and link |
+| `fetched_at`, `cached`, `cache_seconds`, `notice` | Freshness and cache details |
+
+Errors return `{ "error": "..." }` with a safe message, never the API key or upstream URL:
+
+| Status | Meaning |
+|---|---|
+| `400` | Missing / too long / invalid place input, or incomplete coordinates |
+| `404` | Place could not be found by Visual Crossing |
+| `429` | Visual Crossing request limit reached |
+| `502` | Upstream service problem or unusable forecast |
+| `503` | `VISUAL_CROSSING_API_KEY` missing or rejected |
+| `504` | Upstream timeout |
+
+Only two Python files live in `api/` (well under the Vercel Hobby limit of 12 functions): `weather.py` (the endpoint) and `shared.py` (helpers + rules). There are no third-party Python packages.
+
+---
+
+## Project structure
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                    BROWSER (Frontend)                       │
-│  index.html · style.css · app.js · config.js                │
-│  Hero · Prediction · Gauge · Map · Board · Proof            │
-└──────────────────────────┬──────────────────────────────────┘
-                           │  fetch('/api/...')
-┌──────────────────────────▼──────────────────────────────────┐
-│              VERCEL Python Functions (/api)                 │
-│  predict · weather · cities · riskboard · metrics           │
-│  sample · health · info · options                           │
-└──────────────────────────┬──────────────────────────────────┘
-                           │
-        ┌──────────────────┴──────────────────┐
-        ▼                                     ▼
-┌───────────────────┐              ┌────────────────────────┐
-│  Trained Model    │              │   Open-Meteo API       │
-│  model.joblib     │              │   (real weather data)  │
-│  scaler.joblib    │              │   live + historical    │
-│  encoders.joblib  │              └────────────────────────┘
-└───────────────────┘
+ClimateShield_Vercel/
+├── index.html            # Page structure: search, weather, hourly, 7-day, risk, rules
+├── style.css             # Visual identity, responsive layout, motion, reduced-motion support
+├── app.js                # Fetches /api/weather, renders cards + SVG chart, search/location chips
+├── config.js             # window.API_URL = "/api"
+├── vercel.json           # Routes /api/weather -> api/weather.py
+├── .env.example          # Shows VISUAL_CROSSING_API_KEY= (no real key)
+├── .gitignore            # Ignores .env, .env.*, __pycache__
+└── api/
+    ├── weather.py        # Visual Crossing fetch, 2-hour cache, payload builder, error handling
+    ├── shared.py         # Rule engine, attribution constants, JSON/CORS reply helpers
+    └── requirements.txt  # Empty: standard library only
 ```
 
-**Why Python?** Streamlit was removed. The web interface is real HTML/CSS/JS — Streamlit's frontend was replaced by a hand-built UI. GitHub shows **HTML, CSS, JavaScript and Python** in the language bar.
+The app deliberately focuses on one selected place at a time: current weather, the next 24 hours, the 7-day forecast and rule-based future risk. There is no historical dataset, no trained model and no extra module (map, multi-city board, stress test, prediction history or export tools) in this version.
 
 ---
 
-## 📊 Real Data & Honest Metrics
+## Run locally (optional)
 
-| Item | Detail |
-|------|--------|
-| **Source** | Open-Meteo Historical Archive API + Kaggle Indian Climate Dataset (2024–2025) |
-| **Licence** | CC BY 4.0 for both sources |
-| **Records** | 18,270 real daily observations (10,960 Open-Meteo + 7,310 Kaggle) |
-| **Coverage** | 10 major cities + all 28 states selectable · model trained on 2022–2025 |
-| **Features** | Temperature, humidity, rainfall, CO₂, wind speed, season, region |
-| **Live data** | Current weather + hourly and 7-day forecast from Open-Meteo, with source and timestamp |
-| **Rule fidelity** | **100%** on 3,654 held-out real records |
-| **Per-class F1** | High 1.00 · Low 1.00 · Medium 1.00 |
-
-> ⚠️ **Honest note:** Risk labels are transparent threshold rules applied to **real observed weather** — not disaster records. The 100% measures how well the model reproduces those rules; it is not proof of predicting real disasters. Held-out set: every 5th record (a systematic 80/20 split) with the model refit on the other 80% before measuring — never a random split. Forecast risk applies the same rule to Open-Meteo forecast weather. CO₂ is a fixed annual mean (NOAA 2024), not a live city input. No real-world disruption outcomes or carbon-emission savings are claimed. This is an internship prototype.
-
----
-
-## 📁 Project Structure
-
-```
-ClimateShield-AI/
-├── index.html              # Frontend HTML
-├── style.css               # Signature gold/coral visual identity
-├── app.js                  # Frontend logic (all 9 features)
-├── config.js               # API base URL (/api on Vercel)
-├── vercel.json             # Vercel functions + rewrites
-├── api/
-│   ├── predict.py          # Risk prediction + explanation + actions + alerts
-│   ├── weather.py          # Live Open-Meteo weather + hourly/7-day forecast
-│   ├── riskboard.py        # All 10 cities at once
-│   ├── cities.py           # Map coordinates
-│   ├── metrics.py          # Rule-fidelity metrics on held-out data
-│   ├── sample.py           # Raw CSV rows as proof
-│   ├── health.py, info.py, options.py, shared.py
-│   ├── data/climate_risk_combined.csv
-│   └── models/             # model.joblib, scaler.joblib, encoders.joblib
-├── tools/
-│   ├── dev_server.py       # Local site + API (python tools/dev_server.py)
-│   ├── build_combined.py   # Dataset builder
-│   └── train_combined.py   # Model training
-└── README.md
-```
-
----
-
-## 🚀 Run Locally
+The live site is the source of truth; this is only for development.
 
 ```bash
-git clone https://github.com/mohit20678/ClimateShield-AI.git
-cd ClimateShield-AI
+# 1. Install the Vercel CLI once
+npm install -g vercel
 
-pip install -r api/requirements.txt
+# 2. From this folder, create a local .env (ignored by Git) containing your key
+#    VISUAL_CROSSING_API_KEY=your_key_here
 
-# Serve the site and the /api endpoints together
-python tools/dev_server.py
-# Open http://localhost:3000
+# 3. Start the site + serverless /api function
+vercel dev
 ```
 
-`tools/dev_server.py` routes `/api/weather`, `/api/predict` and the rest to the
-matching `api/*.py` handler, so local behaviour matches Vercel.
+On Windows PowerShell, set the key for the session instead of using a file:
+
+```powershell
+$env:VISUAL_CROSSING_API_KEY = "your_key_here"
+vercel dev
+```
+
+Without a key the page still loads, and `/api/weather` returns a clear `503` message explaining that the server is missing its Visual Crossing API key.
+
+### Deploy
+
+1. Push this folder to the GitHub repo connected to Vercel (or run `vercel --prod`).
+2. In Vercel → project → **Settings → Environment Variables**, make sure `VISUAL_CROSSING_API_KEY` exists for **Production** (and Preview/Development if you use them).
+3. Push again or click **Redeploy** so the function picks up the variable.
+4. Open https://climateshield-ai-app.vercel.app/ — it loads **Basuragadi, Hyderabad, India** by default.
 
 ---
 
-## 🚀 Deploy
+## Built with
 
-Deployed on **Vercel** — connect the GitHub repo and Vercel auto-detects `vercel.json`. Every `git push` updates the live site automatically.
+- **Visual Crossing Weather API** — live current conditions, hourly and 15-day forecast (free plan; attribution required).
+- **Vercel** — static frontend + Python serverless function.
+- **Vanilla HTML, CSS and JavaScript** — no frontend framework, no chart library, no PDF library; animations use CSS with `prefers-reduced-motion` support.
+- **Python standard library only** — `urllib`, `json`, `gzip`, `datetime`, `http.server`.
 
----
+## Team
 
-## 🧰 Development Support
+**Carbon Crunchers** — Mohit Yogesh Hedau & Pranavi Udatha · AI/ML Internship Project · 2026.
 
-Gemini and Claude were used strictly as **development-support tools** — brainstorming, concept clarification, debugging guidance and documentation refinement. The website was designed and built **manually by the team**. The deployed application uses no generative-AI service; all predictions come from the locally trained Random Forest model.
-
----
+Development-support tools were used for brainstorming, debugging guidance and documentation refinement. The deployed app uses no generative-AI service; risk cards are produced by the rule table above.
 
 <div align="center">
 
-**© 2026 ClimateShield AI · Carbon Crunchers · AI/ML Internship Project**
+**Weather data provided by [Visual Crossing Weather](https://www.visualcrossing.com/weather-api).** Please keep this attribution visible if you reuse or deploy this project.
 
 [![Live](https://img.shields.io/badge/Visit-Live%20Website-000000?style=for-the-badge&logo=vercel)](https://climateshield-ai-app.vercel.app/)
 

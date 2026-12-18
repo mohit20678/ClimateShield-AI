@@ -1,3 +1,0 @@
-accuracy=0.9992
-records=18270
-sources=Open-Meteo (10,960) + Kaggle Indian Climate Dataset (7,310)
