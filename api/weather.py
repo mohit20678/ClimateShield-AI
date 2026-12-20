@@ -3,7 +3,8 @@
 Data source: Google Weather API (currentConditions, forecast/hours and
 forecast/days), called with the server-side GOOGLE_WEATHER_API_KEY environment
 variable. Place names are turned into coordinates with the Google Geocoding API
-using the same key. The key never reaches the browser.
+(v4) using the same key. That combination also works with a no-billing Maps
+Demo Key. The key never reaches the browser.
 
 Google bills each endpoint call separately. To stay near the free monthly
 allowance, current conditions are fetched on every refresh (every 5 minutes),
@@ -35,7 +36,7 @@ from shared import (  # noqa: E402
 )
 
 WEATHER_BASE = "https://weather.googleapis.com/v1/"
-GEOCODE_URL = "https://maps.googleapis.com/maps/api/geocode/json"
+GEOCODE_BASE = "https://geocode.googleapis.com/v4/geocode/address/"
 KEY_ENV = "GOOGLE_WEATHER_API_KEY"
 REFRESH_SECONDS = 300           # the page refreshes itself every 5 minutes
 CACHE_TTL = 250                 # full response, in memory
@@ -330,45 +331,35 @@ def _fetch_daily(lat, lon, offset=None):
 
 
 def _geocode(place):
+    """Turn a place name into (lat, lon, formatted address) with Geocoding API v4.
+
+    v4 is used instead of the older geocode/json endpoint because it works with
+    a no-billing Maps Demo Key as well as a standard billing-enabled key.
+    """
     cache_key = " ".join(place.lower().split())
     cached = _ttl_get(_geocode_cache, cache_key)
     if cached is not None:
         return cached
 
-    data = _google_json(GEOCODE_URL, {"address": place, "language": "en"})
-    status = str(data.get("status") or "").upper()
+    url = GEOCODE_BASE + urllib.parse.quote(place, safe="")
+    data = _google_json(url, {"languageCode": "en"})
 
-    if status == "ZERO_RESULTS":
+    results = [r for r in (data.get("results") or []) if isinstance(r, dict)]
+    if not results:
         raise WeatherError(
             "We couldn't find that place. Check the spelling or add the state and country "
             "(for example: \"Basuragadi, Hyderabad, India\").",
             404,
         )
-    if status == "REQUEST_DENIED":
-        raise WeatherError(
-            "The Google Geocoding API is not enabled for the server key. "
-            "Enable it in the Google Cloud project and try again.",
-            503,
-        )
-    if status == "OVER_QUERY_LIMIT":
-        raise WeatherError(
-            "The weather service request limit was reached. Please try again later.", 429
-        )
-    if status != "OK":
-        raise WeatherError(
-            "The weather service had a problem just now. Please try again in a moment.", 502
-        )
-
-    results = data.get("results") or []
-    first = results[0] if results else {}
-    location = (first.get("geometry") or {}).get("location") or {}
-    lat, lon = num(location.get("lat")), num(location.get("lng"))
-    if lat is None or lon is None:
+    first = results[0]
+    location = first.get("location") or {}
+    lat, lon = num(location.get("latitude")), num(location.get("longitude"))
+    if lat is None or lon is None or not (-90 <= lat <= 90) or not (-180 <= lon <= 180):
         raise WeatherError(
             "The weather service did not return a usable location for that place.", 502
         )
 
-    resolved = first.get("formatted_address") or place
+    resolved = first.get("formattedAddress") or place
     out = (lat, lon, resolved)
     _ttl_set(_geocode_cache, cache_key, out, GEOCODE_TTL)
     return out

@@ -39,7 +39,7 @@ The footer source line reads **“Source: Includes weather data from Google”**
 
 The big temperature is Google's `currentConditions` reading exactly as returned — no blending or interpolation. Google updates that reading every few minutes, so “right now” is genuinely current. The card shows **“Updated &lt;h:mm:ss AM/PM&gt; local time”** (the exact place-local time of the refresh, auto or manual) and the source line shows **“Reading &lt;h:mm AM/PM&gt;”** (Google's own reading time). Clicking **Refresh now** immediately shows the ongoing local time and asks Google again.
 
-Place names are turned into coordinates with the **Google Geocoding API** (same key). Google's Weather API itself only accepts latitude/longitude, so this step is needed for the search box and quick-pick chips. For the visitor's GPS position, no geocoding is used and the name stays “Your location”.
+Place names are turned into coordinates with the **Google Geocoding API v4** (same key). Google's Weather API itself only accepts latitude/longitude, so this step is needed for the search box and quick-pick chips. For the visitor's GPS position, no geocoding is used and the name stays “Your location”.
 
 ---
 
@@ -51,9 +51,11 @@ Weather data comes from the **Google Weather API** (Google Maps Platform):
 - `GET https://weather.googleapis.com/v1/forecast/hours:lookup?hours=24&pageSize=24` — the next 24 hours
 - `GET https://weather.googleapis.com/v1/forecast/days:lookup?days=7&pageSize=7` — the 7-day forecast
 
-Place names are resolved with the **Google Geocoding API** (`https://maps.googleapis.com/maps/api/geocode/json`). All requests are metric and in English.
+Place names are resolved with the **Google Geocoding API v4** (`GET https://geocode.googleapis.com/v4/geocode/address/{address}`). v4 is used because it works with both a billing-enabled key and a no-billing **Maps Demo Key**. All requests are metric and in English.
 
-The API key is stored **only on the server** as the `GOOGLE_WEATHER_API_KEY` environment variable (in Vercel: *Project → Settings → Environment Variables → Production*). It is never sent to the browser and never committed to Git: `.env` and `.env.*` are ignored, and `.env.example` only shows the variable name. The same key is used for Weather and Geocoding, so **both APIs must be enabled** in the Google Cloud project.
+The API key is stored **only on the server** as the `GOOGLE_WEATHER_API_KEY` environment variable (in Vercel: *Project → Settings → Environment Variables → Production*). It is never sent to the browser and never committed to Git: `.env` and `.env.*` are ignored, and `.env.example` only shows the variable name. The same key is used for Weather and Geocoding, so with a standard key **both APIs must be enabled** in the Google Cloud project.
+
+**No billing? Use a Maps Demo Key.** Google's Maps Demo Key needs no card or billing account (personal Gmail only). It covers the Weather API and Geocoding API v4, with a limit of **100 requests/day per API**, resetting the next day. That is enough for demos and for verifying this site, but a page left open for many hours will reach the limit and show the “request limit reached” message until the next day. For an always-on public site, switch to a standard billing-enabled key (about 9,600 calls/month fits the 10,000 free calls).
 
 Attribution is required by Google's terms and is kept visible on the page: **“Source: Includes weather data from Google”**, a **Google Maps** text link (`translate="no"`), and the risk section notes **“The risk score includes data from Google Maps.”**
 
@@ -75,6 +77,7 @@ Google bills each endpoint call separately, so a naive refresh would make **3 ca
 - **One place open 24/7:** 288 current calls/day ≈ **8,640/month**, plus 24 hourly calls/day ≈ **720/month**, plus up to 8 daily calls/day ≈ **240/month** → about **9,600 calls/month**, inside the 10,000 free allowance. Each **Refresh now** click adds 1 current-conditions call.
 - **Two or more always-on places** go past the free tier (≈ 2 × 9,600 = 19,200 calls/month ≈ **$1.38/month** for the extra ~9,200 calls). The page pauses its timer while the tab is hidden, and several visitors viewing the same place within ~4.5 minutes share one response.
 - Geocoding is only called when a place name is searched (not for GPS coordinates), and only once per place per warm instance per day.
+- **With a Maps Demo Key instead of billing:** the cap is 100 calls/day per API. At 12 current-conditions calls per open hour, roughly 8 open hours in one day stay inside the limit; after that the page shows the limit message until the next day.
 
 ---
 
@@ -129,7 +132,7 @@ Errors return `{ "error": "..." }` with a safe message, never the API key or ups
 |---|---|
 | `400` | Missing / too long / invalid place input, or incomplete / invalid coordinates |
 | `404` | Place could not be found by Google Geocoding |
-| `429` | Google Weather or Geocoding request limit reached |
+| `429` | Google Weather or Geocoding request limit reached (with a Maps Demo Key this resets the next day) |
 | `502` | Upstream service problem or unusable forecast |
 | `503` | `GOOGLE_WEATHER_API_KEY` missing, rejected, or Weather / Geocoding API not enabled |
 | `504` | Upstream timeout |
@@ -185,7 +188,9 @@ Without a key the page still loads, and `/api/weather` returns a clear `503` mes
 
 ### Deploy
 
-1. In the [Google Cloud Console](https://console.cloud.google.com/), create a project (billing enabled), enable **Weather API** and **Geocoding API**, then create an API key. (For a no-cost trial, Google's **Maps Demo Key** covers Weather without billing but has daily limits.)
+1. Get a key from Google — either:
+   - **No billing (simplest):** sign in with a personal Google account at [Get a Maps Demo Key](https://console.cloud.google.com/google/maps-hosted/tos?ref=https://developers.google.com/maps/), accept the terms, and copy the key shown. Covers Weather API + Geocoding API v4, 100 requests/day per API.
+   - **Standard key:** in the [Google Cloud Console](https://console.cloud.google.com/), create a project with billing enabled, enable **Weather API** and **Geocoding API**, then create an API key.
 2. Push this folder to the GitHub repo connected to Vercel (or run `vercel --prod`).
 3. In Vercel → project → **Settings → Environment Variables**, add `GOOGLE_WEATHER_API_KEY` for **Production** (and Preview/Development if you use them).
 4. Push again or click **Redeploy** so the function picks up the variable.
@@ -196,7 +201,7 @@ Without a key the page still loads, and `/api/weather` returns a clear `503` mes
 ## Built with
 
 - **Google Weather API** — live current conditions, 24-hour and 7-day forecast (Maps Platform; attribution required).
-- **Google Geocoding API** — turns searched place names into coordinates.
+- **Google Geocoding API v4** — turns searched place names into coordinates.
 - **Vercel** — static frontend + Python serverless function.
 - **Vanilla HTML, CSS and JavaScript** — no frontend framework, no chart library, no PDF library; animations use CSS with `prefers-reduced-motion` support.
 - **Python standard library only** — `urllib`, `json`, `gzip`, `datetime`, `zoneinfo`, `http.server`.
