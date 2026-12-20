@@ -1,7 +1,9 @@
-/* ClimateShield AI — live weather, hourly curve, 7-day forecast and rule-based future risk.
-   All data comes from /api/weather (Google Weather, key kept on the server).
-   The page opens on the visitor's current location (when allowed) and refreshes
-   the selected place automatically every 5 minutes while the tab is visible. */
+/* ClimateShield AI — live weather, air quality, hourly curve, 7-day forecast,
+   rule-based future risk and simple precautions.
+   All data comes from /api/weather: Google Weather (key kept on the server),
+   CPCB AQI calculated from Open-Meteo/CAMS air-quality data, and rule-based
+   precautions. The page opens on the visitor's current location (when allowed)
+   and refreshes the selected place automatically every 5 minutes while visible. */
 
 const API = (window.API_URL !== undefined) ? window.API_URL : "/api";
 const DEFAULT_PLACE = "Basuragadi, Hyderabad, India";
@@ -94,6 +96,27 @@ function prettifyZone(zone) {
   return name.replace(/_/g, " ");
 }
 
+/* Count a number up from 0 to its value. Falls back to the final value when
+   animation is off, reduced motion is requested, or performance is unavailable. */
+function animateNumber(el, target, duration = 800) {
+  if (!el) return;
+  const end = Number(target);
+  if (!Number.isFinite(end)) { el.textContent = "—"; return; }
+  if (typeof performance === "undefined" || typeof window.requestAnimationFrame !== "function" || reduceMotion) {
+    el.textContent = String(Math.round(end));
+    return;
+  }
+  const start = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, Math.max(0, (now - start) / duration));
+    const eased = 1 - Math.pow(1 - t, 3);
+    el.textContent = String(Math.round(end * eased));
+    if (t < 1) window.requestAnimationFrame(step);
+  };
+  el.textContent = "0";
+  window.requestAnimationFrame(step);
+}
+
 /* ------------------------------------------------------------------ */
 /* Weather icons (inline SVG, two-tone)                                */
 /* ------------------------------------------------------------------ */
@@ -170,6 +193,7 @@ const DROPLET_SVG = '<svg class="drop-icon" viewBox="0 0 24 24" width="12" heigh
 function render(d, animate = true) {
   renderAlert(d);
   renderCurrent(d);
+  renderAir(d, animate);
   renderHourly(d, animate);
   renderDaily(d, animate);
   renderRisk(d, animate);
@@ -254,6 +278,140 @@ function renderCurrent(d) {
   if (c.observed_label) parts.push(`Reading ${esc(c.observed_label)}`);
   parts.push(`Auto-updates every ${refreshMinutes()} minutes`);
   $("sourceLine").innerHTML = parts.join(" · ");
+}
+
+/* ------------------------------------------------------------------ */
+/* Air quality + precautions                                           */
+/* ------------------------------------------------------------------ */
+const AQI_LEGEND = [
+  ["good", "Good"], ["satisfactory", "Satisfactory"], ["moderate", "Moderate"],
+  ["poor", "Poor"], ["very-poor", "Very poor"], ["severe", "Severe"],
+];
+
+const PREC_ICONS = {
+  health: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/><path d="M9 12h2l1-2 1.5 3 1-1H16"/></svg>',
+  transport: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="13" rx="2.5"/><path d="M4 11h16M8 17v2.5M16 17v2.5M8.5 14h.01M15.5 14h.01"/></svg>',
+  logistics: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5v-9Z"/><path d="M3 7.5 12 12l9-4.5M12 12v9M7.5 5.2l9 4.6"/></svg>',
+};
+
+function renderAir(d, animate = true) {
+  const card = $("airCard");
+  const sourceEl = $("airSource");
+  const air = (d.air && isNum(d.air.aqi)) ? d.air : null;
+  const src = (air && air.source) || {};
+  const omUrl = src.url || "https://open-meteo.com/en/docs/air-quality-api";
+  const camsUrl = src.cams_url || "https://atmosphere.copernicus.eu/";
+
+  if (!air) {
+    card.dataset.category = "";
+    card.classList.add("unavailable");
+    card.innerHTML =
+      '<div class="air-empty">' +
+        '<p class="eyebrow">CPCB air quality index</p>' +
+        '<h3>Air quality is temporarily unavailable</h3>' +
+        '<p class="muted">We couldn\'t load the air-quality model just now. Weather and risk information on this page is still up to date. The precautions shown use weather data only.</p>' +
+      '</div>';
+    sourceEl.innerHTML =
+      'Air quality data is temporarily unavailable right now. ' +
+      '<a href="https://developers.google.com/maps/documentation/weather" target="_blank" rel="noopener">Weather source: Google Weather</a>';
+    renderPrecautions(d);
+    return;
+  }
+
+  const aqi = Math.round(Number(air.aqi));
+  const scaleMax = Number(air.scale_max) > 0 ? Number(air.scale_max) : 500;
+  const pct = Math.max(0, Math.min(100, (aqi / scaleMax) * 100));
+  const catKey = /^(good|satisfactory|moderate|poor|very-poor|severe)$/.test(String(air.category_key || ""))
+    ? air.category_key : "moderate";
+  const catName = air.category || "—";
+  card.dataset.category = catKey;
+  card.classList.remove("unavailable");
+
+  const segments = [["good", 10], ["satisfactory", 10], ["moderate", 20], ["poor", 20], ["very-poor", 20], ["severe", 20]]
+    .map(([key, width]) => `<i class="aqi-seg ${key}" style="width:${width}%"></i>`).join("");
+  const legend = AQI_LEGEND.map(([key, name]) => `<span><i class="aqi-dot ${key}"></i>${name}</span>`).join("");
+
+  const pollutants = Array.isArray(air.pollutants) ? air.pollutants : [];
+  const pollutantHtml = pollutants.map(p => {
+    const shown = p.value_text != null ? p.value_text : fmt(p.value, 1);
+    const avg = Number(p.avg_hours) === 8 ? "8-h avg" : "24-h avg";
+    const sub = isNum(p.sub_index) ? ` · sub-index ${Math.round(Number(p.sub_index))}` : "";
+    return `<div class="pollutant${p.dominant ? " dominant" : ""}">` +
+      `<span class="pollutant-name">${esc(p.label)}</span>` +
+      `<b>${esc(shown)}<small>${esc(p.unit || "")}</small></b>` +
+      `<small class="pollutant-meta">${avg}${sub}</small>` +
+      `</div>`;
+  }).join("");
+
+  const ticks = [0, 100, 200, 300, 400, scaleMax]
+    .map(v => `<span style="left:${Math.max(0, Math.min(100, (v / scaleMax) * 100)).toFixed(1)}%">${v}</span>`).join("");
+  const markerStart = animate ? "0%" : `${pct.toFixed(1)}%`;
+  const observed = air.observed_label ? `Model data to ${air.observed_label} local time. ` : "";
+  const meta = observed + (air.note || "Calculated from CAMS modelled pollution, not a CPCB station reading.");
+
+  card.innerHTML =
+    '<div class="air-head">' +
+      '<p class="eyebrow">CPCB air quality index</p>' +
+      '<div class="aqi-main">' +
+        `<b class="aqi-num" id="aqiNum" data-target="${aqi}">${aqi}</b>` +
+        '<div class="aqi-side">' +
+          `<span class="aqi-badge ${catKey}">${esc(catName)}</span>` +
+          `<small>Main pollutant: <b>${esc(air.dominant || "—")}</b></small>` +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="aqi-scale">' +
+      `<div class="aqi-track" role="img" aria-label="Air quality index ${aqi} out of ${scaleMax}, ${esc(catName)}">${segments}` +
+        `<span class="aqi-marker" style="left:${markerStart}" data-pos="${pct.toFixed(1)}"></span></div>` +
+      `<div class="aqi-ticks" aria-hidden="true">${ticks}</div>` +
+      `<div class="aqi-legend" aria-hidden="true">${legend}</div>` +
+    '</div>' +
+    (air.health_effect ? `<p class="aqi-effect">${esc(air.health_effect)}</p>` : "") +
+    `<div class="pollutants">${pollutantHtml}</div>` +
+    `<p class="air-meta">${esc(meta)}</p>`;
+
+  sourceEl.innerHTML =
+    `Air quality data: <a href="${esc(camsUrl)}" target="_blank" rel="noopener">CAMS (Copernicus)</a> via ` +
+    `<a href="${esc(omUrl)}" target="_blank" rel="noopener">Open-Meteo</a> · ` +
+    'Method: CPCB AQI (24-h and 8-h averages) · Model value, not a CPCB station reading';
+
+  if (animate) {
+    animateNumber($("aqiNum"), aqi);
+    if (typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(() => {
+        const marker = document.querySelector("#airCard .aqi-marker");
+        if (marker) marker.style.left = pct.toFixed(1) + "%";
+      });
+    }
+  }
+
+  renderPrecautions(d);
+}
+
+function renderPrecautions(d) {
+  const grid = $("precGrid");
+  const p = d.precautions;
+  const groups = p && typeof p === "object" ? [p.health, p.transport, p.logistics].filter(g => g && typeof g === "object") : [];
+  if (!groups.length) {
+    grid.innerHTML = '<p class="muted prec-empty">Precautions are temporarily unavailable right now.</p>';
+    return;
+  }
+  const note = p.air_available === false
+    ? '<p class="prec-note">Air quality could not be loaded just now, so these precautions use weather data only.</p>'
+    : "";
+  grid.innerHTML = note + groups.map(g => {
+    const level = g.level === "high" ? "high" : g.level === "medium" ? "medium" : "low";
+    const key = ["health", "transport", "logistics"].includes(g.key) ? g.key : "";
+    const items = (Array.isArray(g.items) ? g.items : []).map(x => `<li>${esc(x)}</li>`).join("");
+    return `<article class="panel prec-card ${level}">` +
+      '<div class="prec-head">' +
+        `<span class="prec-icon" aria-hidden="true">${PREC_ICONS[key] || ""}</span>` +
+        `<div class="prec-title"><b>${esc(g.title || "")}</b><small>${esc(g.subtitle || "")}</small></div>` +
+        `<span class="prec-badge ${level}">${esc(g.label || riskWord(level))}</span>` +
+      '</div>' +
+      `<ul class="prec-list">${items}</ul>` +
+      '</article>';
+  }).join("");
 }
 
 function renderHourly(d, animate = true) {

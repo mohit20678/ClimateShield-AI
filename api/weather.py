@@ -16,6 +16,12 @@ A manual "Refresh now" click sends &fresh=1. That skips the response cache and
 fetches current conditions again (the short hourly/daily caches are reused) and
 is returned with "no-store" so the edge never keeps it.
 
+Air quality (CPCB AQI) comes from the separate, optional Open-Meteo Air Quality
+API (CAMS model data, no key needed; see air_quality.py). It is cached for 30
+minutes per place and a failure there never blocks the weather response.
+Simple health, transport and logistics precautions are built from the current
+reading, the next 24 hours of the forecast and the AQI.
+
 All display times are for the selected place's clock.
 """
 import gzip
@@ -34,6 +40,7 @@ from shared import (  # noqa: E402
     ATTRIBUTION, MAPS_ATTRIBUTION, MAPS_URL, PROVIDER, PROVIDER_URL, RULES,
     BaseHandler, assess_risk, compass_text, num, reply,
 )
+from air_quality import build_precautions, fetch_air_quality  # noqa: E402
 
 WEATHER_BASE = "https://weather.googleapis.com/v1/"
 GEOCODE_BASE = "https://geocode.googleapis.com/v4/geocode/address/"
@@ -791,6 +798,17 @@ def build_forecast(query, is_coords=False):
         "risk": now_risk,
     }
 
+    # Air quality is optional: fetch it after the weather is built and never let
+    # a failure there stop the weather response.
+    try:
+        air = fetch_air_quality(lat, lon)
+    except Exception:
+        air = None
+    try:
+        precautions = build_precautions(current, hourly, air)
+    except Exception:
+        precautions = None
+
     notice = (
         "" if hourly
         else "Hourly forecast is temporarily unavailable, so the next-24-hour risk is not shown."
@@ -850,6 +868,8 @@ def build_forecast(query, is_coords=False):
         "current": current,
         "hourly": hourly,
         "daily": daily,
+        "air": air,
+        "precautions": precautions,
         "risk": {
             "next_24h": next_24h,
             "next_7d": next_7d,

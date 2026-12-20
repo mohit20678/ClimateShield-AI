@@ -4,7 +4,7 @@
 
 ### **Live Weather & Future Supply-Chain Risk — for any village, town or city**
 
-**Open the page → it finds your current location, shows today's weather, a 24-hour curve, a 7-day forecast and a simple risk check, and updates itself every 5 minutes. You can also search any place.**
+**Open the page → it finds your current location, shows today's weather, CPCB air quality, precautions for health, transport and logistics, a 24-hour curve, a 7-day forecast and a simple risk check, and updates itself every 5 minutes. You can also search any place.**
 
 [![Live Site](https://img.shields.io/badge/●%20LIVE-Vercel-000000?style=for-the-badge&logo=vercel)](https://climateshield-ai-app.vercel.app/)
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
@@ -28,12 +28,13 @@
 | **Current weather** | Big temperature, condition icon, feels-like, today's high/low, humidity, rain chance, wind speed and direction, gusts, clouds, pressure, UV, visibility, sunrise and sunset. Shows **“Updated 12:22:08 PM local time”** (exact place-local time of the latest refresh, with seconds) and a live countdown (“Auto-updates every 5 minutes · next update in m:ss”). |
 | **Auto-refresh** | Every 5 minutes the page silently fetches fresh data for the selected place (no blank screen, no scroll jump, no replayed animations), pauses while the tab is hidden and catches up when it is visible again. If a refresh fails, the last good weather stays on screen with a soft note and it retries 5 minutes later. |
 | **Refresh now button** | Next to the countdown, **Refresh now** fetches a brand-new reading immediately. It sends `&fresh=1`, which skips both the server and edge caches and asks Google for current conditions again, shows “Refreshing…” with a spinning icon while loading, moves “Updated … local time” to the current place-local clock time, restarts the 5-minute countdown, and works for whatever place is shown (searched, chip, or “Your location”). If it fails, the last data stays on screen and the button becomes clickable again. |
+| **Air quality & precautions** | A CPCB National AQI card (0–500) calculated from CAMS modelled pollution data: big AQI number, category, main pollutant, coloured scale, pollutant tiles with 24-hour (or 8-hour) averages and sub-indices, the official CPCB health effect, and a clear note that this is a model value, not a CPCB station reading. Beside it, three precaution cards — **Health**, **Transport**, **Logistics** — built from the current weather, the next 24 hours and the AQI. If the air-quality service is unavailable, the card says so and the precautions still work from weather data only. |
 | **Next 24 hours** | An interactive SVG temperature curve with rain-chance bars, risk-coloured dots, plus a scrollable 24-hour strip. |
 | **7-day forecast** | Seven daily cards with icon, condition, high/low, rain chance, wind and a temperature range bar. |
 | **Future risk** | An alert banner, a **Next 24 hours** card, a **Next 7 days** card and seven day-by-day risk cards. Each card gives a plain reason and one practical action. |
 | **How risk works** | The full rule table is shown on the page so anyone can check the result by hand. |
 
-The footer source line reads **“Source: Includes weather data from Google”** linked to Google's Weather API docs, a **Google Maps** link (`translate="no"`), the time of the Google reading, and the auto-update interval.
+The footer source line reads **“Source: Includes weather data from Google”** linked to Google's Weather API docs, a **Google Maps** link (`translate="no"`), the time of the Google reading, and the auto-update interval. A second footer line credits air quality: **CAMS (Copernicus) via Open-Meteo**, with the CPCB AQI method.
 
 ### Why “right now” matches the Google app
 
@@ -81,6 +82,26 @@ Google bills each endpoint call separately, so a naive refresh would make **3 ca
 
 ---
 
+## Air quality source and method (honest limits)
+
+Air quality comes from the **Open-Meteo Air Quality API** (`https://air-quality-api.open-meteo.com/v1/air-quality`), which serves **CAMS** (Copernicus Atmosphere Monitoring Service) model data. It needs **no API key** and is free for non-commercial use (CC BY 4.0; limits: under 10,000 calls/day, 5,000/hour, 600/minute). Results are cached per place for **30 minutes** on the warm server instance, because the CAMS model updates hourly; **Refresh now** refreshes the weather immediately but reuses the AQI for up to 30 minutes.
+
+**What the AQI number is.** The page calculates India's **National AQI (CPCB)** from the model's hourly pollutant values using the official CPCB sub-index breakpoints (PIB release, 17 October 2014):
+
+- 24-hour rolling averages for **PM2.5, PM10, NO2, SO2** and **NH3**; 8-hour rolling averages for **O3** and **CO** (converted from µg/m³ to mg/m³) — ending at the latest model hour at or before the API's current time.
+- Each pollutant gets a sub-index from 0 to 500; the **highest sub-index is the AQI** and that pollutant is shown as the main pollutant. Values above a band's ceiling are capped at 500.
+- Categories: Good (0–50), Satisfactory (51–100), Moderate (101–200), Poor (201–300), Very Poor (301–400), Severe (401–500).
+- At least **3 pollutants** must have enough hourly data (75% of the averaging window) before an AQI is shown. Ammonia is often missing in the model data and is skipped when absent.
+- The full breakdown (each pollutant's average, unit, averaging window and sub-index) is shown on the card so anyone can check the calculation.
+
+**Why this is not "99.9% accurate".** CAMS is a **model on a grid of about 45 km** outside Europe, not a monitor at the street corner. Local CPCB stations measure real air at their exact spot, so on a traffic-heavy road or during a sudden dust or fire event the model value can differ from the nearest station, sometimes by a meaningful amount. The page therefore labels the number **"calculated CPCB AQI"**, states that it is **model-based and indicative, not a CPCB station reading**, and does not claim a fixed accuracy percentage. For official station readings in India, check the CPCB Air Quality Portal.
+
+**Precautions** are plain-language **rules**, not machine learning or medical advice. They combine the AQI category with the current reading and the next 24 hours of the forecast (heat, rain chance and amount, wind/gusts, humidity, UV, visibility/fog) and give a level (Routine / Take care / Act now) for **Health**, **Transport** and **Logistics**. If the air-quality lookup fails or has too little data, the AQI card shows a short "temporarily unavailable" message, weather and risk are unaffected, and the precautions fall back to weather data only.
+
+Attribution is shown on the page and in the footer: air quality data by **CAMS (Copernicus)** via **Open-Meteo**, AQI method **CPCB**.
+
+---
+
 ## Future risk: simple, transparent rules
 
 Future risk is **not produced by a trained model or a historical dataset**. It is a small, documented rule set applied to the live forecast. For the next 24 hours, every hour is checked; for the 7-day view, every daily forecast is checked.
@@ -109,7 +130,7 @@ Future risk is **not produced by a trained model or a historical dataset**. It i
 
 or `GET /api/weather?lat=17.5890&lon=78.4480`
 
-Add `&fresh=1` to any of these for a manual refresh that skips both caches and returns `Cache-Control: no-store` (used by the **Refresh now** button). Without it, responses use the 250 s / 270 s cache described above.
+Add `&fresh=1` to any of these for a manual refresh that skips both caches and returns `Cache-Control: no-store` (used by the **Refresh now** button). Without it, responses use the 250 s / 270 s cache described above. The air-quality part has its own 30-minute cache either way (CAMS updates hourly).
 
 Returns JSON with:
 
@@ -119,6 +140,8 @@ Returns JSON with:
 | `current` | `updated_at` / `updated_label` / `updated_full` (place-local time of this refresh, including seconds, e.g. `12:22:08 PM`), `observed_at` / `observed_label` / `observed_full` (time of Google's current reading), `temperature` (Google's live current-conditions temperature; `temperature_source` is always `current_conditions`), `latest_reading`, feels-like, humidity, rain chance, wind, gusts, clouds, pressure, UV, visibility, sunrise/sunset, today's high/low and `risk` for right now |
 | `hourly` | Up to 24 upcoming hourly records (place-local time labels, rain chance, wind, risk level) |
 | `daily` | 7 daily records, each with its own `risk` object |
+| `air` | `null` when air quality is unavailable; otherwise `aqi`, `category`, `category_key`, `health_effect`, `dominant`, `observed_at` / `observed_label` (local model time), `scale_max`, `pollutants` (each with `label`, `value`, `value_text`, `unit`, `avg_hours`, `sub_index`, `dominant`), `method`, `note`, `source` |
+| `precautions` | `air_available` plus `health`, `transport` and `logistics` groups, each with a `level` (`low` / `medium` / `high`), `label` (`Routine` / `Take care` / `Act now`) and plain-language `items` (or `null` if building them failed) |
 | `risk.next_24h` | Worst hour in the next 24 hours: level, score, reasons, action, peak time |
 | `risk.next_7d` | Worst day in the 7-day forecast: level, score, reasons, action, peak day |
 | `risk.overall` | Highest level across now, next 24 hours and next 7 days |
@@ -137,7 +160,7 @@ Errors return `{ "error": "..." }` with a safe message, never the API key or ups
 | `503` | `GOOGLE_WEATHER_API_KEY` missing, rejected, or Weather / Geocoding API not enabled |
 | `504` | Upstream timeout |
 
-Only two Python files live in `api/` (well under the Vercel Hobby limit of 12 functions): `weather.py` (the endpoint) and `shared.py` (helpers + rules). There are no third-party Python packages.
+Only three Python files live in `api/` (well under the Vercel Hobby limit of 12 functions): `weather.py` (the endpoint), `shared.py` (helpers + rules) and `air_quality.py` (Open-Meteo/CAMS fetch, CPCB AQI calculation, precautions). There are no third-party Python packages.
 
 ---
 
@@ -145,9 +168,9 @@ Only two Python files live in `api/` (well under the Vercel Hobby limit of 12 fu
 
 ```
 ClimateShield_Vercel/
-├── index.html            # Page structure: search, weather, hourly, 7-day, risk, rules
-├── style.css             # Visual identity, responsive layout, motion, reduced-motion support
-├── app.js                # Auto-location on open, 5-min silent auto-refresh, Refresh now button, renders cards + SVG chart, search/location chips
+├── index.html            # Page structure: search, weather, air quality + precautions, hourly, 7-day, risk, rules
+├── style.css             # Visual identity, responsive layout, AQI scale + precautions, motion, reduced-motion support
+├── app.js                # Auto-location on open, 5-min silent auto-refresh, Refresh now button, renders weather/AQI/precautions cards + SVG chart, search/location chips
 ├── config.js             # window.API_URL = "/api"
 ├── vercel.json           # Routes /api/weather -> api/weather.py
 ├── .env.example          # Shows GOOGLE_WEATHER_API_KEY= (no real key)
@@ -155,10 +178,11 @@ ClimateShield_Vercel/
 └── api/
     ├── weather.py        # Google Weather (current + hourly + daily) + Geocoding, sub-caches, 250 s cache + fresh=1 bypass, payload builder, error handling
     ├── shared.py         # Rule engine, attribution constants, JSON/CORS reply helpers
+    ├── air_quality.py    # Open-Meteo Air Quality (CAMS) fetch + 30-min cache, CPCB AQI calculation, health/transport/logistics precaution rules
     └── requirements.txt  # Empty: standard library only
 ```
 
-The app deliberately focuses on one selected place at a time: current weather, the next 24 hours, the 7-day forecast and rule-based future risk. There is no historical dataset, no trained model and no extra module (map, multi-city board, stress test, prediction history or export tools) in this version.
+The app deliberately focuses on one selected place at a time: current weather, air quality and precautions, the next 24 hours, the 7-day forecast and rule-based future risk. There is no historical dataset, no trained model and no extra module (map, multi-city board, stress test, prediction history or export tools) in this version.
 
 ---
 
