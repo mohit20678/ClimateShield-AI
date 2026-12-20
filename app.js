@@ -88,7 +88,10 @@ function uvLabel(v) {
 }
 
 function prettifyZone(zone) {
-  return String(zone || "").replace(/_/g, " ");
+  // Google still returns a few legacy IANA names; show the current city name.
+  const legacy = { "Asia/Calcutta": "Asia/Kolkata", "Asia/Saigon": "Asia/Ho_Chi_Minh" };
+  const name = legacy[zone] || String(zone || "");
+  return name.replace(/_/g, " ");
 }
 
 /* ------------------------------------------------------------------ */
