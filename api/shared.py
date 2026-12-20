@@ -1,19 +1,21 @@
 """Shared helpers for ClimateShield AI: attribution, transport and the risk rules.
 
 The future-risk score is a simple, documented rule set applied to live
-forecast values from Visual Crossing Weather. It is an early-warning signal,
-not a trained-model prediction and not a guarantee that an event happens.
+forecast values from Google Weather. It is an early-warning signal, not a
+trained-model prediction and not a guarantee that an event happens.
 """
 import json
 import math
 from http.server import BaseHTTPRequestHandler
 
 # ---------------------------------------------------------------------------
-# Provider attribution (required by the Visual Crossing free plan)
+# Provider attribution (required by the Google Weather API terms)
 # ---------------------------------------------------------------------------
-PROVIDER = "Visual Crossing Weather"
-PROVIDER_URL = "https://www.visualcrossing.com/weather-api"
-ATTRIBUTION = "Weather data provided by Visual Crossing Weather"
+PROVIDER = "Google Weather"
+PROVIDER_URL = "https://developers.google.com/maps/documentation/weather"
+ATTRIBUTION = "Source: Includes weather data from Google."
+MAPS_ATTRIBUTION = "Google Maps"
+MAPS_URL = "https://maps.google.com"
 
 # ---------------------------------------------------------------------------
 # Rule thresholds

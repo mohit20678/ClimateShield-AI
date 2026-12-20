@@ -11,7 +11,7 @@
 [![HTML5](https://img.shields.io/badge/HTML5-Frontend-E34F26?style=for-the-badge&logo=html5&logoColor=white)](https://developer.mozilla.org/docs/Web/HTML)
 [![CSS3](https://img.shields.io/badge/CSS3-Styling-1572B6?style=for-the-badge&logo=css3&logoColor=white)](https://developer.mozilla.org/docs/Web/CSS)
 [![JavaScript](https://img.shields.io/badge/JavaScript-UI-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](https://developer.mozilla.org/docs/Web/JavaScript)
-[![Visual Crossing](https://img.shields.io/badge/Weather-Visual%20Crossing-1f6feb?style=for-the-badge)](https://www.visualcrossing.com/weather-api)
+[![Google Weather](https://img.shields.io/badge/Weather-Google%20Weather-4285F4?style=for-the-badge&logo=google&logoColor=white)](https://developers.google.com/maps/documentation/weather)
 
 **Live site:** https://climateshield-ai-app.vercel.app/
 
@@ -27,48 +27,54 @@
 | **Search** | Type any village, town, city or address, tap a quick-pick chip, or use the “Use my location” button. The selected place is saved in the URL so you can share or bookmark it. |
 | **Current weather** | Big temperature, condition icon, feels-like, today's high/low, humidity, rain chance, wind speed and direction, gusts, clouds, pressure, UV, visibility, sunrise and sunset. Shows **“Updated 12:22:08 PM local time”** (exact place-local time of the latest refresh, with seconds) and a live countdown (“Auto-updates every 5 minutes · next update in m:ss”). |
 | **Auto-refresh** | Every 5 minutes the page silently fetches fresh data for the selected place (no blank screen, no scroll jump, no replayed animations), pauses while the tab is hidden and catches up when it is visible again. If a refresh fails, the last good weather stays on screen with a soft note and it retries 5 minutes later. |
-| **Refresh now button** | Next to the countdown, **Refresh now** fetches a brand-new reading immediately. It sends `&fresh=1`, which skips both the server and edge caches (1 Visual Crossing record), shows “Refreshing…” with a spinning icon while loading, moves “Updated … local time” to the current place-local clock time, restarts the 5-minute countdown, and works for whatever place is shown (searched, chip, or “Your location”). If it fails, the last data stays on screen and the button becomes clickable again. |
+| **Refresh now button** | Next to the countdown, **Refresh now** fetches a brand-new reading immediately. It sends `&fresh=1`, which skips both the server and edge caches and asks Google for current conditions again, shows “Refreshing…” with a spinning icon while loading, moves “Updated … local time” to the current place-local clock time, restarts the 5-minute countdown, and works for whatever place is shown (searched, chip, or “Your location”). If it fails, the last data stays on screen and the button becomes clickable again. |
 | **Next 24 hours** | An interactive SVG temperature curve with rain-chance bars, risk-coloured dots, plus a scrollable 24-hour strip. |
 | **7-day forecast** | Seven daily cards with icon, condition, high/low, rain chance, wind and a temperature range bar. |
 | **Future risk** | An alert banner, a **Next 24 hours** card, a **Next 7 days** card and seven day-by-day risk cards. Each card gives a plain reason and one practical action. |
 | **How risk works** | The full rule table is shown on the page so anyone can check the result by hand. |
 
-The footer source line reads **“Weather data provided by Visual Crossing Weather”** linked to Visual Crossing, followed by the latest reading time from Visual Crossing, a note when the “right now” temperature is blended with the hourly forecast, and the auto-update interval.
+The footer source line reads **“Source: Includes weather data from Google”** linked to Google's Weather API docs, a **Google Maps** link (`translate="no"`), the time of the Google reading, and the auto-update interval.
 
-### Why “right now” is not always the top of the hour
+### Why “right now” matches the Google app
 
-Visual Crossing's `currentConditions` reading is hourly-based (for example 11:30 when the clock says 11:52), so showing it directly looks up to an hour old. The server therefore computes the **place-local time from the server clock and the forecast's UTC offset**, then linearly blends the two hourly records around that moment (the hour at/before now and the next hour) for the “right now” temperature and feels-like. The Visual Crossing reading is still shown as **“Latest reading &lt;time&gt;”**, and the card's **“Updated &lt;h:mm:ss AM/PM&gt; local time”** is the exact place-local time of that refresh (auto or manual), so clicking **Refresh now** immediately shows the ongoing local time.
+The big temperature is Google's `currentConditions` reading exactly as returned — no blending or interpolation. Google updates that reading every few minutes, so “right now” is genuinely current. The card shows **“Updated &lt;h:mm:ss AM/PM&gt; local time”** (the exact place-local time of the refresh, auto or manual) and the source line shows **“Reading &lt;h:mm AM/PM&gt;”** (Google's own reading time). Clicking **Refresh now** immediately shows the ongoing local time and asks Google again.
+
+Place names are turned into coordinates with the **Google Geocoding API** (same key). Google's Weather API itself only accepts latitude/longitude, so this step is needed for the search box and quick-pick chips. For the visitor's GPS position, no geocoding is used and the name stays “Your location”.
 
 ---
 
 ## Live weather source
 
-Weather data comes from the **Visual Crossing Weather API** (Timeline endpoint) on its free plan:
+Weather data comes from the **Google Weather API** (Google Maps Platform):
 
-- Free account, no payment details required.
-- Forecast up to 15 days, hourly data, metric units.
-- 30,000 records per month and 1,000 records per API query on the free plan.
-- Attribution is required — kept visible on the page and in this README.
+- `GET https://weather.googleapis.com/v1/currentConditions:lookup` — the live reading shown as the big temperature
+- `GET https://weather.googleapis.com/v1/forecast/hours:lookup?hours=24&pageSize=24` — the next 24 hours
+- `GET https://weather.googleapis.com/v1/forecast/days:lookup?days=7&pageSize=7` — the 7-day forecast
 
-The API key is stored **only on the server** as the `VISUAL_CROSSING_API_KEY` environment variable (in Vercel: *Project → Settings → Environment Variables → Production*). It is never sent to the browser and never committed to Git: `.env` and `.env.*` are ignored, and `.env.example` only shows the variable name.
+Place names are resolved with the **Google Geocoding API** (`https://maps.googleapis.com/maps/api/geocode/json`). All requests are metric and in English.
 
-### Staying inside the free plan
+The API key is stored **only on the server** as the `GOOGLE_WEATHER_API_KEY` environment variable (in Vercel: *Project → Settings → Environment Variables → Production*). It is never sent to the browser and never committed to Git: `.env` and `.env.*` are ignored, and `.env.example` only shows the variable name. The same key is used for Weather and Geocoding, so **both APIs must be enabled** in the Google Cloud project.
 
-Each fresh lookup makes **one** Visual Crossing request:
+Attribution is required by Google's terms and is kept visible on the page: **“Source: Includes weather data from Google”**, a **Google Maps** text link (`translate="no"`), and the risk section notes **“The risk score includes data from Google Maps.”**
 
-`timeline/{place or lat,lon}?unitGroup=metric&include=current,days,hours&elements=...&contentType=json&lang=en` (no date range).
+### Staying near the free monthly allowance
 
-It returns `currentConditions`, 8 forecast days (the page uses the first 7) and hourly records for today + tomorrow (the page uses the next 24 hours). Visual Crossing counts this as a single forecast record — the response reports `queryCost: 1` (forecast days and their hourly rows are one record; only historical rows are counted individually).
+Google bills each endpoint call separately, so a naive refresh would make **3 calls every 5 minutes**. Short sub-caches keep it to about **1 call per refresh**:
 
-**Cache aligned to the 5-minute refresh:** results are cached in memory for **250 seconds** and at the Vercel edge for **270 seconds** (`Cache-Control: public, max-age=0, s-maxage=270`, no long `stale-while-revalidate`), so a page refreshing every 5 minutes receives genuinely newer data instead of the previous hour's copy, while repeated calls inside that window are served from cache without spending extra records. Errors (bad place, missing key, service down) are never cached.
+- **Current conditions** — fetched on every refresh (the live temperature must match Google).
+- **Hourly forecast** — cached for the rest of the place's local hour, then fetched again so the list always starts at the current hour.
+- **Daily forecast** — cached for up to 3 hours, and never kept past the place's local midnight.
+- **Geocoding** — cached for 24 hours per warm instance (place → coordinates).
 
-**Manual refresh (`&fresh=1`):** the **Refresh now** button adds `fresh=1`. The server skips the in-memory cache, makes one new Visual Crossing request (1 record), replaces the cached copy with the fresh result and replies with `Cache-Control: no-store` so the Vercel edge never stores that URL. Every click therefore shows the current place-local time and temperature, not a cached copy.
+**Cache aligned to the 5-minute refresh:** finished responses are cached in memory for **250 seconds** and at the Vercel edge for **270 seconds** (`Cache-Control: public, max-age=0, s-maxage=270`), so a page refreshing every 5 minutes gets a genuinely new reading while repeat calls inside that window cost nothing. Errors (bad place, missing key, service down) are never cached.
 
-**Quota math (free plan: 1,000 records/day and 30,000 records/month):**
+**Manual refresh (`&fresh=1`):** the **Refresh now** button adds `fresh=1`. The server skips the in-memory cache, asks Google for current conditions again, replaces the cached copy, and replies with `Cache-Control: no-store` so the Vercel edge never stores that URL.
 
-- 1 refresh = 1 record. One place left open all day: 288 records/day ≈ **8,640 records/month**. Each **Refresh now** click also costs exactly 1 record (it is a fresh lookup, so it updates the time to the current minute/second).
-- Both caps are hit at about the same point: **3 places** refreshing every 5 minutes around the clock use 864 records/day and 25,920 records/month (3 × 288 = 864 < 1,000; 3 × 8,640 = 25,920 < 30,000). A 4th always-on place would go over both limits, so 3 is the safe planning number.
-- The page pauses its timer while the tab is hidden, and several visitors viewing the same place within ~4.5 minutes share one record through the cache.
+**Quota math (Weather API: 10,000 free calls/month on Weather Usage Essentials, then $0.15 per 1,000):**
+
+- **One place open 24/7:** 288 current calls/day ≈ **8,640/month**, plus 24 hourly calls/day ≈ **720/month**, plus up to 8 daily calls/day ≈ **240/month** → about **9,600 calls/month**, inside the 10,000 free allowance. Each **Refresh now** click adds 1 current-conditions call.
+- **Two or more always-on places** go past the free tier (≈ 2 × 9,600 = 19,200 calls/month ≈ **$1.38/month** for the extra ~9,200 calls). The page pauses its timer while the tab is hidden, and several visitors viewing the same place within ~4.5 minutes share one response.
+- Geocoding is only called when a place name is searched (not for GPS coordinates), and only once per place per warm instance per day.
 
 ---
 
@@ -90,7 +96,7 @@ Future risk is **not produced by a trained model or a historical dataset**. It i
 - The 0–100 score is 25 per point, capped at 100, so it lines up with the level.
 - Each risk card shows the triggered reasons and **one** recommended supply-chain action based on the strongest driver (rain → heat → wind → humidity).
 
-**Honest limits:** this is an early-warning check built on a forecast, not a promise that a flood, heatwave or wind event will happen. Forecast accuracy depends on Visual Crossing, and the thresholds are deliberately simple. Treat it as a heads-up to prepare, not a guarantee.
+**Honest limits:** this is an early-warning check built on a forecast, not a promise that a flood, heatwave or wind event will happen. Forecast accuracy depends on Google Weather, and the thresholds are deliberately simple. Treat it as a heads-up to prepare, not a guarantee. This is not a machine-learning prediction.
 
 ---
 
@@ -106,26 +112,26 @@ Returns JSON with:
 
 | Key | Contents |
 |---|---|
-| `place` | Resolved name, query, latitude, longitude, timezone |
-| `current` | `updated_at` / `updated_label` / `updated_full` (place-local time of this refresh, including seconds, e.g. `12:22:08 PM`), `observed_at` / `observed_label` / `observed_full` (time of Visual Crossing's latest reading), `temperature` (blended for the exact local now; `temperature_source` says `hourly_interpolation` or `latest_reading`), `latest_reading` (unblended reading), feels-like, humidity, rain chance, wind, gusts, clouds, pressure, UV, visibility, sunrise/sunset, today's high/low and `risk` for right now |
+| `place` | Resolved name (geocoded address, or “Your location” for coordinates), query, latitude, longitude, timezone |
+| `current` | `updated_at` / `updated_label` / `updated_full` (place-local time of this refresh, including seconds, e.g. `12:22:08 PM`), `observed_at` / `observed_label` / `observed_full` (time of Google's current reading), `temperature` (Google's live current-conditions temperature; `temperature_source` is always `current_conditions`), `latest_reading`, feels-like, humidity, rain chance, wind, gusts, clouds, pressure, UV, visibility, sunrise/sunset, today's high/low and `risk` for right now |
 | `hourly` | Up to 24 upcoming hourly records (place-local time labels, rain chance, wind, risk level) |
 | `daily` | 7 daily records, each with its own `risk` object |
 | `risk.next_24h` | Worst hour in the next 24 hours: level, score, reasons, action, peak time |
 | `risk.next_7d` | Worst day in the 7-day forecast: level, score, reasons, action, peak day |
 | `risk.overall` | Highest level across now, next 24 hours and next 7 days |
 | `risk.rules` | The rule table shown on the page |
-| `source` | Provider, attribution text and link |
+| `source` | Provider, attribution text, link, and Google Maps attribution |
 | `fetched_at`, `refresh_seconds`, `cached`, `cache_seconds`, `notice` | Freshness and cache details (`refresh_seconds: 300` tells the page how often to auto-refresh) |
 
 Errors return `{ "error": "..." }` with a safe message, never the API key or upstream URL:
 
 | Status | Meaning |
 |---|---|
-| `400` | Missing / too long / invalid place input, or incomplete coordinates |
-| `404` | Place could not be found by Visual Crossing |
-| `429` | Visual Crossing request limit reached |
+| `400` | Missing / too long / invalid place input, or incomplete / invalid coordinates |
+| `404` | Place could not be found by Google Geocoding |
+| `429` | Google Weather or Geocoding request limit reached |
 | `502` | Upstream service problem or unusable forecast |
-| `503` | `VISUAL_CROSSING_API_KEY` missing or rejected |
+| `503` | `GOOGLE_WEATHER_API_KEY` missing, rejected, or Weather / Geocoding API not enabled |
 | `504` | Upstream timeout |
 
 Only two Python files live in `api/` (well under the Vercel Hobby limit of 12 functions): `weather.py` (the endpoint) and `shared.py` (helpers + rules). There are no third-party Python packages.
@@ -141,10 +147,10 @@ ClimateShield_Vercel/
 ├── app.js                # Auto-location on open, 5-min silent auto-refresh, Refresh now button, renders cards + SVG chart, search/location chips
 ├── config.js             # window.API_URL = "/api"
 ├── vercel.json           # Routes /api/weather -> api/weather.py
-├── .env.example          # Shows VISUAL_CROSSING_API_KEY= (no real key)
+├── .env.example          # Shows GOOGLE_WEATHER_API_KEY= (no real key)
 ├── .gitignore            # Ignores .env, .env.*, __pycache__
 └── api/
-    ├── weather.py        # Visual Crossing fetch (1 request), 250 s cache + fresh=1 bypass, "now" temperature blend, payload builder, error handling
+    ├── weather.py        # Google Weather (current + hourly + daily) + Geocoding, sub-caches, 250 s cache + fresh=1 bypass, payload builder, error handling
     ├── shared.py         # Rule engine, attribution constants, JSON/CORS reply helpers
     └── requirements.txt  # Empty: standard library only
 ```
@@ -162,7 +168,7 @@ The live site is the source of truth; this is only for development.
 npm install -g vercel
 
 # 2. From this folder, create a local .env (ignored by Git) containing your key
-#    VISUAL_CROSSING_API_KEY=your_key_here
+#    GOOGLE_WEATHER_API_KEY=your_key_here
 
 # 3. Start the site + serverless /api function
 vercel dev
@@ -171,27 +177,29 @@ vercel dev
 On Windows PowerShell, set the key for the session instead of using a file:
 
 ```powershell
-$env:VISUAL_CROSSING_API_KEY = "your_key_here"
+$env:GOOGLE_WEATHER_API_KEY = "your_key_here"
 vercel dev
 ```
 
-Without a key the page still loads, and `/api/weather` returns a clear `503` message explaining that the server is missing its Visual Crossing API key.
+Without a key the page still loads, and `/api/weather` returns a clear `503` message explaining that the server is missing its Google Weather API key.
 
 ### Deploy
 
-1. Push this folder to the GitHub repo connected to Vercel (or run `vercel --prod`).
-2. In Vercel → project → **Settings → Environment Variables**, make sure `VISUAL_CROSSING_API_KEY` exists for **Production** (and Preview/Development if you use them).
-3. Push again or click **Redeploy** so the function picks up the variable.
-4. Open https://climateshield-ai-app.vercel.app/ — it loads **Basuragadi, Hyderabad, India** by default.
+1. In the [Google Cloud Console](https://console.cloud.google.com/), create a project (billing enabled), enable **Weather API** and **Geocoding API**, then create an API key. (For a no-cost trial, Google's **Maps Demo Key** covers Weather without billing but has daily limits.)
+2. Push this folder to the GitHub repo connected to Vercel (or run `vercel --prod`).
+3. In Vercel → project → **Settings → Environment Variables**, add `GOOGLE_WEATHER_API_KEY` for **Production** (and Preview/Development if you use them).
+4. Push again or click **Redeploy** so the function picks up the variable.
+5. Open https://climateshield-ai-app.vercel.app/ — it loads the visitor's location, or **Basuragadi, Hyderabad, India** when location is blocked.
 
 ---
 
 ## Built with
 
-- **Visual Crossing Weather API** — live current conditions, hourly and 15-day forecast (free plan; attribution required).
+- **Google Weather API** — live current conditions, 24-hour and 7-day forecast (Maps Platform; attribution required).
+- **Google Geocoding API** — turns searched place names into coordinates.
 - **Vercel** — static frontend + Python serverless function.
 - **Vanilla HTML, CSS and JavaScript** — no frontend framework, no chart library, no PDF library; animations use CSS with `prefers-reduced-motion` support.
-- **Python standard library only** — `urllib`, `json`, `gzip`, `datetime`, `http.server`.
+- **Python standard library only** — `urllib`, `json`, `gzip`, `datetime`, `zoneinfo`, `http.server`.
 
 ## Team
 
@@ -201,7 +209,7 @@ Development-support tools were used for brainstorming, debugging guidance and do
 
 <div align="center">
 
-**Weather data provided by [Visual Crossing Weather](https://www.visualcrossing.com/weather-api).** Please keep this attribution visible if you reuse or deploy this project.
+**Source: Includes weather data from Google** · [Google Maps](https://maps.google.com). Please keep this attribution visible if you reuse or deploy this project.
 
 [![Live](https://img.shields.io/badge/Visit-Live%20Website-000000?style=for-the-badge&logo=vercel)](https://climateshield-ai-app.vercel.app/)
 

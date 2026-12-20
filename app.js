@@ -1,5 +1,5 @@
 /* ClimateShield AI — live weather, hourly curve, 7-day forecast and rule-based future risk.
-   All data comes from /api/weather (Visual Crossing Weather, key kept on the server).
+   All data comes from /api/weather (Google Weather, key kept on the server).
    The page opens on the visitor's current location (when allowed) and refreshes
    the selected place automatically every 5 minutes while the tab is visible. */
 
@@ -241,15 +241,14 @@ function renderCurrent(d) {
     `<div class="detail-tile"><span>${esc(t.label)}</span><b>${esc(t.value)}</b><small>${esc(t.sub)}</small></div>`
   ).join("");
 
-  const url = (d.source && d.source.url) || "https://www.visualcrossing.com/weather-api";
-  const parts = [`Weather data provided by <a href="${esc(url)}" target="_blank" rel="noopener">Visual Crossing Weather</a>`];
-  if (c.observed_label) {
-    parts.push(
-      c.temperature_source === "hourly_interpolation"
-        ? `Latest reading ${esc(c.observed_label)} · Now temperature blends it with the hourly forecast`
-        : `Latest reading ${esc(c.observed_label)}`
-    );
-  }
+  const src = d.source || {};
+  const url = src.url || "https://developers.google.com/maps/documentation/weather";
+  const mapsUrl = src.maps_url || "https://maps.google.com";
+  const parts = [
+    `<a href="${esc(url)}" target="_blank" rel="noopener">Source: Includes weather data from Google</a>`,
+    `<a class="google-attrib" href="${esc(mapsUrl)}" target="_blank" rel="noopener" translate="no">Google Maps</a>`,
+  ];
+  if (c.observed_label) parts.push(`Reading ${esc(c.observed_label)}`);
   parts.push(`Auto-updates every ${refreshMinutes()} minutes`);
   $("sourceLine").innerHTML = parts.join(" · ");
 }
@@ -812,7 +811,7 @@ function onRefreshDue() {
 }
 
 function manualRefresh() {
-  // "Refresh now": ask the server for a brand-new Visual Crossing lookup
+  // "Refresh now": ask the server for a brand-new Google Weather lookup
   // (fresh=1 skips both caches), update the shown place in place and reset the timer.
   if (!lastQuery || currentRequest) return;
   const silent = !$("dashboard").hidden && !!latestData;

@@ -1,23 +1,21 @@
 """Live weather, hourly + 7-day forecast and rule-based future risk.
 
-Data source: Visual Crossing Weather API (Timeline endpoint), called with the
-server-side VISUAL_CROSSING_API_KEY environment variable. The key never reaches
-the browser.
+Data source: Google Weather API (currentConditions, forecast/hours and
+forecast/days), called with the server-side GOOGLE_WEATHER_API_KEY environment
+variable. Place names are turned into coordinates with the Google Geocoding API
+using the same key. The key never reaches the browser.
 
-Each fresh build makes ONE Visual Crossing request (current + days + hours),
-which the API counts as a single forecast record (queryCost: 1). Results are
-cached for 250 seconds in memory and 270 seconds at the Vercel edge, so the
-page can refresh itself every 5 minutes and still receive fresh data, while
-repeat visitors inside that window are served from cache.
+Google bills each endpoint call separately. To stay near the free monthly
+allowance, current conditions are fetched on every refresh (every 5 minutes),
+while the hourly forecast is cached for one hour and the daily forecast for
+three hours. The finished response is cached for 250 seconds in memory and 270
+seconds at the Vercel edge.
 
-A manual "Refresh now" click sends &fresh=1. That skips both caches, performs
-one new Visual Crossing request (1 record) and is returned with "no-store" so
-the edge never keeps it; the fresh result also replaces the cached copy.
+A manual "Refresh now" click sends &fresh=1. That skips the response cache and
+fetches current conditions again (the short hourly/daily caches are reused) and
+is returned with "no-store" so the edge never keeps it.
 
-"Right now" temperature is estimated for the exact current local time by
-blending the surrounding hourly readings. The latest reading time from Visual
-Crossing stays in current.observed_*, and the place-local time of this refresh
-(with seconds) is returned in current.updated_*.
+All display times are for the selected place's clock.
 """
 import gzip
 import json
@@ -27,43 +25,33 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import date, datetime, time as dt_time, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from shared import (  # noqa: E402
-    ATTRIBUTION, PROVIDER, PROVIDER_URL, RULES, BaseHandler, assess_risk,
-    compass_text, num, reply,
+    ATTRIBUTION, MAPS_ATTRIBUTION, MAPS_URL, PROVIDER, PROVIDER_URL, RULES,
+    BaseHandler, assess_risk, compass_text, num, reply,
 )
 
-VC_BASE = "https://weather.visualcrossing.com/VisualCrossingWebServices/rest/services/timeline/"
-KEY_ENV = "VISUAL_CROSSING_API_KEY"
+WEATHER_BASE = "https://weather.googleapis.com/v1/"
+GEOCODE_URL = "https://maps.googleapis.com/maps/api/geocode/json"
+KEY_ENV = "GOOGLE_WEATHER_API_KEY"
 REFRESH_SECONDS = 300           # the page refreshes itself every 5 minutes
-CACHE_TTL = 250                 # in-memory cache, slightly under the refresh window
-EDGE_CACHE_SECONDS = 270        # Vercel edge cache, also under the refresh window
+CACHE_TTL = 250                 # full response, in memory
+EDGE_CACHE_SECONDS = 270        # full response, Vercel edge
 CACHE_HEADER = "public, max-age=0, s-maxage=%d" % EDGE_CACHE_SECONDS
-FRESH_HEADER = "no-store"       # manual ?fresh=1 refreshes are never cached at the edge
+FRESH_HEADER = "no-store"       # manual ?fresh=1 responses are never edge-cached
 CACHE_MAX = 128
+HOURLY_TTL = 3600               # hourly forecast: one call per place per hour
+DAILY_TTL = 3 * 3600            # daily forecast: one call per place per 3 hours
+GEOCODE_TTL = 24 * 3600         # place name -> coordinates
 MAX_PLACE_LENGTH = 100
 
-CURRENT_ELEMENTS = (
-    "datetime,temp,feelslike,humidity,precip,precipprob,windgust,windspeed,winddir,"
-    "pressure,visibility,cloudcover,conditions,icon,sunrise,sunset,uvindex,dew"
-)
-DAY_ELEMENTS = (
-    "datetime,tempmax,tempmin,temp,feelslike,feelslikemax,feelslikemin,humidity,"
-    "precip,precipprob,windspeed,windgust,winddir,conditions,icon,sunrise,sunset,"
-    "uvindex,severerisk"
-)
-HOUR_ELEMENTS = (
-    "datetime,temp,feelslike,humidity,precip,precipprob,snow,windgust,windspeed,"
-    "winddir,cloudcover,conditions,icon,uvindex"
-)
-ALL_ELEMENTS = ",".join(dict.fromkeys(
-    (CURRENT_ELEMENTS + "," + DAY_ELEMENTS + "," + HOUR_ELEMENTS).split(",")
-))
-
 _cache = {}
+_hourly_cache = {}
+_daily_cache = {}
+_geocode_cache = {}
 
 
 class WeatherError(Exception):
@@ -109,40 +97,92 @@ def parse_query(query_string):
 
 
 # ---------------------------------------------------------------------------
-# Visual Crossing calls
+# Small TTL caches (per warm serverless instance)
 # ---------------------------------------------------------------------------
-def _api_url(path, params):
+def _ttl_get(store, key):
+    entry = store.get(key)
+    if not entry:
+        return None
+    if entry[0] <= time.time():
+        store.pop(key, None)
+        return None
+    return entry[1]
+
+
+def _ttl_set(store, key, value, ttl, max_items=CACHE_MAX):
+    if len(store) >= max_items:
+        now = time.time()
+        for expired in [k for k, v in store.items() if v[0] <= now]:
+            store.pop(expired, None)
+        while len(store) >= max_items:
+            oldest = min(store, key=lambda k: store[k][0])
+            store.pop(oldest, None)
+    store[key] = (time.time() + ttl, value)
+
+
+# ---------------------------------------------------------------------------
+# Google Weather / Geocoding calls
+# ---------------------------------------------------------------------------
+def _api_key():
     key = (os.environ.get(KEY_ENV) or "").strip()
     if not key:
         raise WeatherError(
-            "Live weather is not set up yet: the server is missing its Visual Crossing API key.",
+            "Live weather is not set up yet: the server is missing its Google Weather API key.",
             503,
         )
+    return key
+
+
+def _google_json(url, params):
     query = dict(params)
-    query["key"] = key
-    return VC_BASE + path + "?" + urllib.parse.urlencode(query)
+    query["key"] = _api_key()
+    return _http_json(url + "?" + urllib.parse.urlencode(query))
 
 
 def _error_from_http(status, body_text):
-    text = (body_text or "").lower()
-    if status in (401, 403) or "api key" in text or "apikey" in text or "access key" in text:
+    text = body_text or ""
+    low = text.lower()
+    try:
+        payload = json.loads(text)
+    except ValueError:
+        payload = None
+    if isinstance(payload, dict):
+        err = payload.get("error")
+        if isinstance(err, dict):
+            low += " " + str(err.get("status") or "").lower()
+            low += " " + str(err.get("message") or "").lower()
+
+    if (
+        status in (401, 403)
+        or "api key" in low
+        or "api_key_invalid" in low
+        or "permission_denied" in low
+        or "not enabled" in low
+        or "not authorized" in low
+        or "has not been used" in low
+        or "disabled" in low
+        or "service_disabled" in low
+    ):
         return WeatherError(
-            "The weather service key was rejected. Please check the server's Visual Crossing API key setup.",
+            "The Google weather service key was rejected or its APIs are not enabled. "
+            "Check the server's Google Weather API setup.",
             503,
         )
-    if status == 429:
+    if status == 429 or "resource_exhausted" in low or "quota" in low:
         return WeatherError(
             "The weather service request limit was reached. Please try again later.",
             429,
         )
     if status == 400:
-        if any(word in text for word in ("location", "not found", "invalid", "no such", "unable to")):
+        if any(word in low for word in ("location", "latitude", "longitude")):
             return WeatherError(
-                "We couldn't find that place. Check the spelling or add the state and country "
-                "(for example: \"Basuragadi, Hyderabad, India\").",
-                404,
+                "That location was not accepted. Please try a different place.",
+                400,
             )
-        return WeatherError("That place name was not accepted. Please try a different spelling.", 400)
+        return WeatherError(
+            "The weather service did not accept that request. Please try a different place.",
+            400,
+        )
     if status == 404:
         return WeatherError("We couldn't find that place. Check the spelling and try again.", 404)
     return WeatherError(
@@ -161,7 +201,7 @@ def _http_json(url):
         },
     )
     try:
-        with urllib.request.urlopen(request, timeout=25) as response:
+        with urllib.request.urlopen(request, timeout=20) as response:
             raw = response.read()
             encoding = (response.headers.get("Content-Encoding") or "").lower()
     except urllib.error.HTTPError as exc:
@@ -187,10 +227,151 @@ def _http_json(url):
     try:
         data = json.loads(raw.decode("utf-8", "replace"))
     except ValueError:
-        raise WeatherError("The weather service sent an unexpected response. Please try again.", 502) from None
+        raise WeatherError(
+            "The weather service sent an unexpected response. Please try again.", 502
+        ) from None
     if not isinstance(data, dict):
-        raise WeatherError("The weather service sent an unexpected response. Please try again.", 502)
+        raise WeatherError(
+            "The weather service sent an unexpected response. Please try again.", 502
+        )
     return data
+
+
+def _google_pages(path, params, list_key, wanted):
+    """Fetch up to `wanted` list items, following nextPageToken if needed."""
+    items = []
+    token = None
+    for _ in range(5):
+        query = dict(params)
+        if token:
+            query["pageToken"] = token
+        data = _google_json(WEATHER_BASE + path, query)
+        items.extend(x for x in (data.get(list_key) or []) if isinstance(x, dict))
+        token = data.get("nextPageToken")
+        if not token or len(items) >= wanted:
+            break
+    return items[:wanted]
+
+
+def _fetch_current(lat, lon):
+    return _google_json(
+        WEATHER_BASE + "currentConditions:lookup",
+        {
+            "location.latitude": f"{lat:.6f}",
+            "location.longitude": f"{lon:.6f}",
+            "unitsSystem": "METRIC",
+            "languageCode": "en",
+        },
+    )
+
+
+def _fetch_hourly(lat, lon):
+    cache_key = f"{lat:.3f},{lon:.3f}"
+    cached = _ttl_get(_hourly_cache, cache_key)
+    if cached is not None:
+        return cached
+    hours = _google_pages(
+        "forecast/hours:lookup",
+        {
+            "location.latitude": f"{lat:.6f}",
+            "location.longitude": f"{lon:.6f}",
+            "hours": 24,
+            "pageSize": 24,
+            "unitsSystem": "METRIC",
+            "languageCode": "en",
+        },
+        "forecastHours",
+        24,
+    )
+    offset = None
+    if hours:
+        offset = _parse_offset(((hours[0].get("displayDateTime") or {}).get("utcOffset")))
+    out = (hours, offset)
+    # Expire when the place's clock reaches the next hour, so the cached list
+    # never starts with an hour that has already passed. Fall back to the
+    # normal TTL when the offset is unknown.
+    ttl = HOURLY_TTL
+    if offset is not None:
+        local_now = datetime.now(timezone.utc) + timedelta(seconds=offset)
+        ttl = max(60, 3600 - (local_now.minute * 60 + local_now.second))
+    _ttl_set(_hourly_cache, cache_key, out, ttl)
+    return out
+
+
+def _fetch_daily(lat, lon, offset=None):
+    cache_key = f"{lat:.3f},{lon:.3f}"
+    cached = _ttl_get(_daily_cache, cache_key)
+    if cached is not None:
+        return cached
+    days = _google_pages(
+        "forecast/days:lookup",
+        {
+            "location.latitude": f"{lat:.6f}",
+            "location.longitude": f"{lon:.6f}",
+            "days": 7,
+            "pageSize": 7,
+            "unitsSystem": "METRIC",
+            "languageCode": "en",
+        },
+        "forecastDays",
+        7,
+    )
+    # Never keep yesterday's list past the place's local midnight, or "Today"
+    # would point at the wrong date.
+    ttl = DAILY_TTL
+    if offset is not None:
+        local_now = datetime.now(timezone.utc) + timedelta(seconds=offset)
+        midnight = (local_now + timedelta(days=1)).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        ttl = min(DAILY_TTL, max(60, int((midnight - local_now).total_seconds())))
+    _ttl_set(_daily_cache, cache_key, days, ttl)
+    return days
+
+
+def _geocode(place):
+    cache_key = " ".join(place.lower().split())
+    cached = _ttl_get(_geocode_cache, cache_key)
+    if cached is not None:
+        return cached
+
+    data = _google_json(GEOCODE_URL, {"address": place, "language": "en"})
+    status = str(data.get("status") or "").upper()
+
+    if status == "ZERO_RESULTS":
+        raise WeatherError(
+            "We couldn't find that place. Check the spelling or add the state and country "
+            "(for example: \"Basuragadi, Hyderabad, India\").",
+            404,
+        )
+    if status == "REQUEST_DENIED":
+        raise WeatherError(
+            "The Google Geocoding API is not enabled for the server key. "
+            "Enable it in the Google Cloud project and try again.",
+            503,
+        )
+    if status == "OVER_QUERY_LIMIT":
+        raise WeatherError(
+            "The weather service request limit was reached. Please try again later.", 429
+        )
+    if status != "OK":
+        raise WeatherError(
+            "The weather service had a problem just now. Please try again in a moment.", 502
+        )
+
+    results = data.get("results") or []
+    first = results[0] if results else {}
+    location = (first.get("geometry") or {}).get("location") or {}
+    lat, lon = num(location.get("lat")), num(location.get("lng"))
+    if lat is None or lon is None:
+        raise WeatherError(
+            "The weather service did not return a usable location for that place.", 502
+        )
+
+    resolved = first.get("formatted_address") or place
+    out = (lat, lon, resolved)
+    _ttl_set(_geocode_cache, cache_key, out, GEOCODE_TTL)
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -227,23 +408,59 @@ def _day_label(day, base_day):
     return day.strftime("%a")
 
 
-def _parse_hour_datetime(day_date, raw):
-    text = str(raw or "")
-    if "T" in text:
-        try:
-            return datetime.fromisoformat(text).replace(tzinfo=None)
-        except ValueError:
-            return None
+def _display_datetime(info):
     try:
-        return datetime.combine(day_date, dt_time.fromisoformat(text))
+        return datetime(
+            int(info["year"]), int(info["month"]), int(info["day"]), int(info["hours"])
+        )
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _display_date(info):
+    try:
+        return date(int(info["year"]), int(info["month"]), int(info["day"]))
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _parse_google_utc(raw):
+    text = str(raw or "")
+    if len(text) < 19:
+        return None
+    try:
+        return datetime.strptime(text[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
     except ValueError:
         return None
 
 
-def _parse_day_date(raw):
+def _parse_offset(raw):
+    text = str(raw or "").strip()
+    if not text:
+        return None
+    sign = -1 if text.startswith("-") else 1
+    digits = text.lstrip("+-").rstrip("sS")
     try:
-        return date.fromisoformat(str(raw)[:10])
-    except (TypeError, ValueError):
+        return sign * int(float(digits))
+    except ValueError:
+        return None
+
+
+def _local_clock(raw, offset_seconds):
+    moment = _parse_google_utc(raw)
+    if moment is None:
+        return ""
+    local = moment + timedelta(seconds=offset_seconds or 0)
+    return local.strftime("%H:%M")
+
+
+def _zone_offset(tz_id, utc_dt):
+    try:
+        from zoneinfo import ZoneInfo
+
+        offset = utc_dt.astimezone(ZoneInfo(tz_id)).utcoffset()
+        return int(offset.total_seconds()) if offset is not None else None
+    except Exception:
         return None
 
 
@@ -265,109 +482,185 @@ def _compact_risk(risk):
     }
 
 
-def _estimate_now(hours_sorted, local_now, fallback_temp, fallback_feels):
-    """Blend the two hourly readings around the current local time.
+# ---------------------------------------------------------------------------
+# Google response helpers
+# ---------------------------------------------------------------------------
+def _temp(obj, default=None):
+    if not isinstance(obj, dict):
+        return default
+    return num(obj.get("degrees"), default)
 
-    Returns (temperature, feels_like, source). When hourly data is missing or
-    does not bracket `local_now`, the latest reading is returned unchanged.
-    """
-    before = after = None
-    for hour_dt, h in hours_sorted:
-        if hour_dt <= local_now:
-            before = (hour_dt, h)
-        else:
-            after = (hour_dt, h)
-            break
-    if before is None or after is None:
-        return fallback_temp, fallback_feels, "latest_reading"
 
-    span = (after[0] - before[0]).total_seconds()
-    t0, t1 = num(before[1].get("temp")), num(after[1].get("temp"))
-    if span <= 0 or t0 is None or t1 is None:
-        return fallback_temp, fallback_feels, "latest_reading"
+def _wind_speed(wind, default=None):
+    if not isinstance(wind, dict):
+        return default
+    return num((wind.get("speed") or {}).get("value"), default)
 
-    fraction = min(1.0, max(0.0, (local_now - before[0]).total_seconds() / span))
-    temp_now = t0 + (t1 - t0) * fraction
 
-    f0 = num(before[1].get("feelslike"), t0)
-    f1 = num(after[1].get("feelslike"), t1)
-    feels_now = None
-    if f0 is not None and f1 is not None:
-        feels_now = f0 + (f1 - f0) * fraction
-    return temp_now, feels_now, "hourly_interpolation"
+def _wind_gust(wind, default=None):
+    if not isinstance(wind, dict):
+        return default
+    return num((wind.get("gust") or {}).get("value"), default)
+
+
+def _wind_dir(wind, default=None):
+    if not isinstance(wind, dict):
+        return default
+    return num((wind.get("direction") or {}).get("degrees"), default)
+
+
+def _precip_amount(block):
+    if not isinstance(block, dict):
+        return 0.0
+    return num((block.get("qpf") or {}).get("quantity"), 0.0) or 0.0
+
+
+def _precip_prob(block):
+    if not isinstance(block, dict):
+        return 0.0
+    return num((block.get("probability") or {}).get("percent"), 0.0) or 0.0
+
+
+def _icon_name(condition_type, is_daytime=True):
+    """Map a Google weather-condition code to the icon names app.js understands."""
+    code = str(condition_type or "").upper()
+    suffix = "-day" if is_daytime else "-night"
+    if "THUNDER" in code:
+        return "thunderstorm" + suffix
+    if any(word in code for word in ("SNOW", "SLEET", "HAIL", "ICE")):
+        return "snow" + suffix
+    if "STORM" in code:
+        return "thunderstorm" + suffix
+    if "SHOWER" in code:
+        return "showers" + suffix
+    if "RAIN" in code or "DRIZZLE" in code:
+        return "rain" + suffix
+    if any(word in code for word in ("FOG", "HAZE", "MIST")):
+        return "fog" + suffix
+    if "WIND" in code:
+        return "wind" + suffix
+    if "PARTLY" in code:
+        return "partly-cloudy" + suffix
+    if "CLEAR" in code or "SUN" in code:
+        return "clear" + suffix
+    return "cloudy" + suffix
+
+
+def _condition(obj, is_daytime=None):
+    if not isinstance(obj, dict):
+        return "", "cloudy"
+    wc = obj.get("weatherCondition") or {}
+    desc = ((wc.get("description") or {}).get("text") or "").strip()
+    if is_daytime is None:
+        is_daytime = bool(obj.get("isDaytime", True))
+    return desc, _icon_name(wc.get("type"), is_daytime)
+
+
+def _day_parts(item):
+    """Return the combined daytime/nighttime values used for a daily record."""
+    day = item.get("daytimeForecast") or {}
+    night = item.get("nighttimeForecast") or {}
+    full = item.get("fullDayForecast") or {}
+
+    if full:
+        return {
+            "main": full,
+            "precip": _precip_amount(full.get("precipitation")),
+            "precip_prob": _precip_prob(full.get("precipitation")),
+            "humidity": num(full.get("relativeHumidity")),
+            "wind_speed": _wind_speed(full.get("wind")),
+            "wind_gust": _wind_gust(full.get("wind")),
+            "wind_dir": _wind_dir(full.get("wind")),
+            "uv": num(full.get("uvIndex")),
+        }
+
+    speeds = [v for v in (_wind_speed(day.get("wind")), _wind_speed(night.get("wind")))
+              if v is not None]
+    gusts = [v for v in (_wind_gust(day.get("wind")), _wind_gust(night.get("wind")))
+             if v is not None]
+    return {
+        "main": day,
+        "precip": _precip_amount(day.get("precipitation")) + _precip_amount(night.get("precipitation")),
+        "precip_prob": max(
+            _precip_prob(day.get("precipitation")), _precip_prob(night.get("precipitation"))
+        ),
+        "humidity": num(day.get("relativeHumidity"), num(night.get("relativeHumidity"))),
+        "wind_speed": max(speeds) if speeds else None,
+        "wind_gust": max(gusts) if gusts else None,
+        "wind_dir": _wind_dir(day.get("wind"), _wind_dir(night.get("wind"))),
+        "uv": num(day.get("uvIndex"), num(night.get("uvIndex"))),
+    }
 
 
 # ---------------------------------------------------------------------------
-# Building the payload from one Visual Crossing request
+# Building the payload from Google Weather responses
 # ---------------------------------------------------------------------------
 def build_forecast(query, is_coords=False):
-    path = urllib.parse.quote(query, safe="")
-    url = _api_url(path, {
-        "unitGroup": "metric",
-        "include": "current,days,hours",
-        "elements": ALL_ELEMENTS,
-        "contentType": "json",
-        "lang": "en",
-    })
-    data = _http_json(url)
-
-    days_raw = [d for d in (data.get("days") or []) if isinstance(d, dict)]
-    current_raw = data.get("currentConditions")
-    if not days_raw or not isinstance(current_raw, dict):
-        raise WeatherError("The weather service did not return a forecast for that place. Please try again.", 502)
-
-    lat, lon = num(data.get("latitude")), num(data.get("longitude"))
-    if lat is None or lon is None:
-        raise WeatherError("The weather service did not return a usable forecast for that place.", 502)
-
     now_utc = datetime.now(timezone.utc)
-    offset_seconds = int(round(num(data.get("tzoffset"), 0.0) * 3600))
-    local_tz = timezone(timedelta(seconds=offset_seconds))
-    local_now = now_utc.astimezone(local_tz).replace(tzinfo=None)   # place's wall clock
-    refreshed_at = local_now.replace(microsecond=0)
 
-    # The forecast list should start with the place's local today; skip any
-    # earlier day block just in case the API returns one near midnight.
-    local_today = local_now.date()
-    today_idx = next(
-        (i for i, d in enumerate(days_raw) if _parse_day_date(d.get("datetime")) == local_today),
-        None,
-    )
-    if today_idx is None:
-        base_day = _parse_day_date(days_raw[0].get("datetime")) or local_today
-        days_from_today = days_raw
+    if is_coords:
+        try:
+            lat_text, lon_text = query.split(",", 1)
+            lat, lon = float(lat_text), float(lon_text)
+        except (TypeError, ValueError):
+            raise WeatherError("Location coordinates are not valid.", 400) from None
+        resolved = query
     else:
-        base_day = local_today
-        days_from_today = days_raw[today_idx:]
+        lat, lon, resolved = _geocode(query)
 
-    # --- Hourly records (today + tomorrow arrive in the same request) --------
-    hours_raw = []
-    for day_block in days_from_today:
-        block_date = _parse_day_date(day_block.get("datetime"))
-        for h in day_block.get("hours") or []:
-            if not isinstance(h, dict):
-                continue
-            hour_dt = _parse_hour_datetime(block_date or base_day, h.get("datetime"))
-            if hour_dt is not None:
-                hours_raw.append((hour_dt, h))
-    hours_raw.sort(key=lambda pair: pair[0])
+    current_raw = _fetch_current(lat, lon)
+    if not isinstance(current_raw, dict) or not current_raw:
+        raise WeatherError(
+            "The weather service did not return current conditions for that place.", 502
+        )
 
-    start_hour = refreshed_at.replace(minute=0, second=0)
+    tz_id = ((current_raw.get("timeZone") or {}).get("id") or "").strip()
+
+    try:
+        hours_raw, offset = _fetch_hourly(lat, lon)
+    except WeatherError:
+        hours_raw, offset = [], None
+
+    if offset is None:
+        offset = _zone_offset(tz_id, now_utc)
+    if offset is None:
+        offset = 0
+
+    days_raw = _fetch_daily(lat, lon, offset)
+    if not days_raw:
+        raise WeatherError(
+            "The weather service did not return a forecast for that place. Please try again.",
+            502,
+        )
+
+    local_now = (now_utc + timedelta(seconds=offset)).replace(tzinfo=None)
+    refreshed_at = local_now.replace(microsecond=0)
+    local_today = refreshed_at.date()
+
+    current_time = _parse_google_utc(current_raw.get("currentTime")) or now_utc
+    observed_at = (current_time + timedelta(seconds=offset)).replace(tzinfo=None)
+
+    # --- Hourly records (Google starts at the current hour) ------------------
     hourly = []
     hourly_risks = []
-    for hour_dt, h in hours_raw:
-        if hour_dt < start_hour:
-            continue
-        if len(hourly_risks) >= 24:
+    for item in hours_raw:
+        if len(hourly) >= 24:
             break
-        temp = num(h.get("temp"))
-        precip = num(h.get("precip"), 0.0) or 0.0
-        humidity = num(h.get("humidity"))
-        wind_speed = num(h.get("windspeed"))
-        wind_gust = num(h.get("windgust"))
+        hour_dt = _display_datetime(item.get("displayDateTime") or {})
+        if hour_dt is None:
+            continue
+        temp = _temp(item.get("temperature"))
+        if temp is None:
+            continue
+        precip = _precip_amount(item.get("precipitation"))
+        humidity = num(item.get("relativeHumidity"))
+        wind = item.get("wind") or {}
+        wind_speed = _wind_speed(wind)
+        wind_gust = _wind_gust(wind)
         risk = assess_risk(temp, precip, _wind_for_risk(wind_speed, wind_gust), humidity)
-        day_name = _day_label(hour_dt.date(), base_day)
+        day_name = _day_label(hour_dt.date(), local_today)
         label = _hour_label(hour_dt)
+        conditions, icon = _condition(item)
         hourly_risks.append(risk)
         hourly.append({
             "time": hour_dt.isoformat(timespec="minutes"),
@@ -375,36 +668,48 @@ def build_forecast(query, is_coords=False):
             "day_label": day_name,
             "full_label": f"{day_name}, {label}",
             "temperature": _round(temp),
-            "feels_like": _round(num(h.get("feelslike"), temp)),
+            "feels_like": _round(_temp(item.get("feelsLikeTemperature"), temp)),
             "humidity": _round(humidity, 0),
             "precip": _round(precip),
-            "precip_prob": _round(num(h.get("precipprob"), 0.0), 0),
+            "precip_prob": _round(_precip_prob(item.get("precipitation")), 0),
             "wind_speed": _round(wind_speed),
             "wind_gust": _round(wind_gust),
-            "wind_dir": _round(num(h.get("winddir")), 0),
-            "cloud_cover": _round(num(h.get("cloudcover")), 0),
-            "uv_index": _round(num(h.get("uvindex"))),
-            "conditions": h.get("conditions") or "",
-            "icon": h.get("icon") or "cloudy",
+            "wind_dir": _round(_wind_dir(wind), 0),
+            "cloud_cover": _round(num(item.get("cloudCover")), 0),
+            "uv_index": _round(num(item.get("uvIndex"))),
+            "conditions": conditions,
+            "icon": icon,
             "risk": risk["level"],
             "risk_score": risk["score"],
         })
 
     # --- Daily records (first 7 days including today) ------------------------
     daily = []
-    for idx, d in enumerate(days_from_today[:7]):
-        day_date = _parse_day_date(d.get("datetime"))
+    for item in days_raw[:7]:
+        day_date = _display_date(item.get("displayDate") or {})
         if day_date is None:
             continue
-        temp_max = num(d.get("tempmax"), num(d.get("temp")))
-        temp_min = num(d.get("tempmin"), num(d.get("temp")))
-        precip = num(d.get("precip"), 0.0) or 0.0
-        humidity = num(d.get("humidity"))
-        wind_speed = num(d.get("windspeed"))
-        wind_gust = num(d.get("windgust"))
+        parts = _day_parts(item)
+        temp_max = _temp(item.get("maxTemperature"))
+        temp_min = _temp(item.get("minTemperature"))
+        if temp_max is None and temp_min is None:
+            continue
+        precip = parts["precip"]
+        humidity = parts["humidity"]
+        wind_speed = parts["wind_speed"]
+        wind_gust = parts["wind_gust"]
         risk = assess_risk(temp_max, precip, _wind_for_risk(wind_speed, wind_gust), humidity)
-        weekday = "Today" if idx == 0 else ("Tomorrow" if idx == 1 else day_date.strftime("%a"))
+        weekday = _day_label(day_date, local_today)
         date_label = day_date.strftime("%d %b")
+        conditions, icon = _condition(parts["main"], True)
+        sun = item.get("sunEvents") or {}
+        mean_temp = None
+        if temp_max is not None and temp_min is not None:
+            mean_temp = (temp_max + temp_min) / 2
+        elif temp_max is not None:
+            mean_temp = temp_max
+        elif temp_min is not None:
+            mean_temp = temp_min
         daily.append({
             "date": day_date.isoformat(),
             "weekday": weekday,
@@ -412,95 +717,93 @@ def build_forecast(query, is_coords=False):
             "full_label": f"{weekday}, {date_label}",
             "temp_max": _round(temp_max),
             "temp_min": _round(temp_min),
-            "temp": _round(num(d.get("temp"))),
-            "feels_like_max": _round(num(d.get("feelslikemax"), temp_max)),
+            "temp": _round(mean_temp),
+            "feels_like_max": _round(_temp(item.get("feelsLikeMaxTemperature"), temp_max)),
             "humidity": _round(humidity, 0),
             "precip": _round(precip),
-            "precip_prob": _round(num(d.get("precipprob"), 0.0), 0),
+            "precip_prob": _round(parts["precip_prob"], 0),
             "wind_speed": _round(wind_speed),
             "wind_gust": _round(wind_gust),
-            "wind_dir": _round(num(d.get("winddir")), 0),
-            "uv_index": _round(num(d.get("uvindex"))),
-            "sunrise": d.get("sunrise") or "",
-            "sunset": d.get("sunset") or "",
-            "conditions": d.get("conditions") or "",
-            "icon": d.get("icon") or "cloudy",
+            "wind_dir": _round(parts["wind_dir"], 0),
+            "uv_index": _round(parts["uv"]),
+            "sunrise": _local_clock(sun.get("sunriseTime"), offset),
+            "sunset": _local_clock(sun.get("sunsetTime"), offset),
+            "conditions": conditions,
+            "icon": icon,
             "risk": risk,
         })
 
     if not daily:
-        raise WeatherError("The weather service did not return a usable forecast for that place.", 502)
+        raise WeatherError(
+            "The weather service did not return a usable forecast for that place.", 502
+        )
 
-    # --- Latest reading vs. "right now" estimate -----------------------------
-    day0 = days_from_today[0] if days_from_today else days_raw[0]
-    latest_temp = num(current_raw.get("temp"))
-    if latest_temp is None and hourly:
-        latest_temp = hourly[0]["temperature"]
-    if latest_temp is None:
-        latest_temp = num(day0.get("temp"))
-    if latest_temp is None:
-        raise WeatherError("The weather service did not return current conditions for that place.", 502)
+    # --- Current conditions (the live reading that matches the Google app) ---
+    day0 = days_raw[0] if days_raw else {}
+    day0_parts = _day_parts(day0)
+    day0_sun = day0.get("sunEvents") or {}
 
-    now_temp, now_feels, temp_source = _estimate_now(
-        hours_raw, local_now, latest_temp, num(current_raw.get("feelslike"))
+    now_temp = _temp(current_raw.get("temperature"))
+    if now_temp is None:
+        now_temp = _temp(day0.get("maxTemperature"))
+    if now_temp is None:
+        raise WeatherError(
+            "The weather service did not return current conditions for that place.", 502
+        )
+
+    now_feels = _temp(current_raw.get("feelsLikeTemperature"), now_temp)
+    humidity_now = num(current_raw.get("relativeHumidity"), day0_parts["humidity"])
+    precip_now = _precip_amount(current_raw.get("precipitation"))
+    wind = current_raw.get("wind") or {}
+    wind_speed_now = _wind_speed(wind)
+    wind_gust_now = _wind_gust(wind)
+    wind_dir_now = _wind_dir(wind)
+    conditions_now, icon_now = _condition(current_raw)
+    now_risk = assess_risk(
+        now_temp, precip_now, _wind_for_risk(wind_speed_now, wind_gust_now), humidity_now
     )
 
-    # Time of the latest reading from Visual Crossing (shown for transparency).
-    observed_at_place = None
-    try:
-        observed_time = dt_time.fromisoformat(str(current_raw.get("datetime") or ""))
-        observed_at_place = datetime.combine(base_day, observed_time.replace(tzinfo=None))
-        # A reading carried over from just before midnight belongs to yesterday.
-        if observed_at_place > local_now + timedelta(hours=1):
-            observed_at_place -= timedelta(days=1)
-    except ValueError:
-        observed_at_place = None
-
-    humidity = num(current_raw.get("humidity"), num(day0.get("humidity")))
-    precip_now = num(current_raw.get("precip"), 0.0) or 0.0
-    wind_speed_now = num(current_raw.get("windspeed"))
-    wind_gust_now = num(current_raw.get("windgust"))
-    wind_dir_now = num(current_raw.get("winddir"))
-    now_risk = assess_risk(now_temp, precip_now, _wind_for_risk(wind_speed_now, wind_gust_now), humidity)
-
     updated_label = _clock_label_seconds(refreshed_at)
-    observed_label = _clock_label(observed_at_place) if observed_at_place else ""
+    observed_label = _clock_label(observed_at)
     current = {
         "updated_at": refreshed_at.isoformat(timespec="seconds"),
         "updated_label": updated_label,
         "updated_full": f"{refreshed_at.strftime('%d %b')}, {updated_label}",
-        "observed_at": observed_at_place.isoformat(timespec="minutes") if observed_at_place else None,
+        "observed_at": observed_at.isoformat(timespec="minutes"),
         "observed_label": observed_label,
-        "observed_full": (
-            f"{observed_at_place.strftime('%d %b')}, {observed_label}" if observed_at_place else ""
-        ),
+        "observed_full": f"{observed_at.strftime('%d %b')}, {observed_label}",
         "temperature": _round(now_temp),
-        "temperature_source": temp_source,
-        "latest_reading": _round(latest_temp),
-        "feels_like": _round(num(now_feels, now_temp)),
-        "humidity": _round(humidity, 0),
+        "temperature_source": "current_conditions",
+        "latest_reading": _round(now_temp),
+        "feels_like": _round(now_feels),
+        "humidity": _round(humidity_now, 0),
         "precip": _round(precip_now),
-        "precip_prob": _round(num(current_raw.get("precipprob"), 0.0), 0),
+        "precip_prob": _round(_precip_prob(current_raw.get("precipitation")), 0),
         "wind_speed": _round(wind_speed_now),
         "wind_gust": _round(wind_gust_now),
         "wind_dir": _round(wind_dir_now, 0),
         "wind_dir_text": compass_text(wind_dir_now),
-        "cloud_cover": _round(num(current_raw.get("cloudcover"), num(day0.get("cloudcover"))), 0),
-        "pressure": _round(num(current_raw.get("pressure"), num(day0.get("pressure"))), 0),
-        "visibility": _round(num(current_raw.get("visibility"), num(day0.get("visibility")))),
-        "uv_index": _round(num(current_raw.get("uvindex"), num(day0.get("uvindex")))),
-        "dew_point": _round(num(current_raw.get("dew"), num(day0.get("dew")))),
-        "conditions": current_raw.get("conditions") or day0.get("conditions") or "",
-        "icon": current_raw.get("icon") or day0.get("icon") or "cloudy",
-        "sunrise": current_raw.get("sunrise") or day0.get("sunrise") or "",
-        "sunset": current_raw.get("sunset") or day0.get("sunset") or "",
-        "high": _round(num(day0.get("tempmax"))),
-        "low": _round(num(day0.get("tempmin"))),
-        "day_conditions": day0.get("conditions") or "",
+        "cloud_cover": _round(num(current_raw.get("cloudCover")), 0),
+        "pressure": _round(
+            num((current_raw.get("airPressure") or {}).get("meanSeaLevelMillibars")), 0
+        ),
+        "visibility": _round(num((current_raw.get("visibility") or {}).get("distance"))),
+        "uv_index": _round(num(current_raw.get("uvIndex"))),
+        "dew_point": _round(_temp(current_raw.get("dewPoint"))),
+        "conditions": conditions_now,
+        "icon": icon_now,
+        "sunrise": _local_clock(day0_sun.get("sunriseTime"), offset),
+        "sunset": _local_clock(day0_sun.get("sunsetTime"), offset),
+        "high": _round(_temp(day0.get("maxTemperature"))),
+        "low": _round(_temp(day0.get("minTemperature"))),
+        "day_conditions": _condition(day0_parts["main"], True)[0],
         "risk": now_risk,
     }
 
-    notice = "" if hourly else "Hourly forecast is temporarily unavailable, so the next-24-hour risk is not shown."
+    notice = (
+        "" if hourly
+        else "Hourly forecast is temporarily unavailable, so the next-24-hour risk is not shown."
+    )
 
     # --- Risk summaries -------------------------------------------------------
     next_24h = None
@@ -513,7 +816,10 @@ def build_forecast(query, is_coords=False):
             base["peak_time"] = peak["time"]
             base["peak_label"] = peak["full_label"]
         else:
-            base["summary"] = "No risk rule is triggered in the next 24 hours \u2014 conditions stay within safe limits."
+            base["summary"] = (
+                "No risk rule is triggered in the next 24 hours \u2014 conditions stay within "
+                "safe limits."
+            )
             base["peak_time"] = None
             base["peak_label"] = None
         next_24h = base
@@ -538,7 +844,6 @@ def build_forecast(query, is_coords=False):
         "points": worst_overall["points"],
     }
 
-    resolved = data.get("resolvedAddress") or query
     name = "Your location" if is_coords else resolved
 
     return {
@@ -548,7 +853,7 @@ def build_forecast(query, is_coords=False):
             "resolved": resolved,
             "lat": round(lat, 4),
             "lon": round(lon, 4),
-            "timezone": data.get("timezone") or "",
+            "timezone": tz_id,
             "is_coords": is_coords,
         },
         "current": current,
@@ -564,6 +869,8 @@ def build_forecast(query, is_coords=False):
             "provider": PROVIDER,
             "attribution": ATTRIBUTION,
             "url": PROVIDER_URL,
+            "maps_attribution": MAPS_ATTRIBUTION,
+            "maps_url": MAPS_URL,
         },
         "fetched_at": now_utc.isoformat(timespec="seconds").replace("+00:00", "Z"),
         "refresh_seconds": REFRESH_SECONDS,
@@ -573,27 +880,14 @@ def build_forecast(query, is_coords=False):
 
 
 # ---------------------------------------------------------------------------
-# Small in-memory cache (per warm serverless instance) + request handler
+# Response cache + request handler
 # ---------------------------------------------------------------------------
 def _cache_get(key):
-    entry = _cache.get(key)
-    if not entry:
-        return None
-    if entry[0] <= time.time():
-        _cache.pop(key, None)
-        return None
-    return entry[1]
+    return _ttl_get(_cache, key)
 
 
 def _cache_set(key, payload):
-    if len(_cache) >= CACHE_MAX:
-        now = time.time()
-        for expired in [k for k, v in _cache.items() if v[0] <= now]:
-            _cache.pop(expired, None)
-        while len(_cache) >= CACHE_MAX:
-            oldest = min(_cache, key=lambda k: _cache[k][0])
-            _cache.pop(oldest, None)
-    _cache[key] = (time.time() + CACHE_TTL, payload)
+    _ttl_set(_cache, key, payload, CACHE_TTL)
 
 
 def _wants_fresh(query_string):
@@ -613,7 +907,7 @@ def handle_request(query_string):
                 out = dict(cached)
                 out["cached"] = True
                 return 200, out, CACHE_HEADER
-        # Manual refresh (or a cache miss): ask Visual Crossing right now.
+        # Manual refresh (or a cache miss): ask Google Weather right now.
         payload = build_forecast(query, is_coords)
         _cache_set(cache_key, payload)
         out = dict(payload)

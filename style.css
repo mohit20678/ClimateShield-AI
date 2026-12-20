@@ -185,6 +185,9 @@ h3{font-family:'Space Grotesk',sans-serif;font-size:1.02rem;letter-spacing:-.01e
 .source-line{margin-top:1rem;font-size:.76rem;color:var(--muted);line-height:1.6}
 .source-line a,.rules-note a{color:var(--gold);border-bottom:1px solid rgba(245,185,66,.4);transition:border-color .2s ease}
 .source-line a:hover,.rules-note a:hover{border-color:var(--gold)}
+/* Google Maps text attribution: plain, legible white on the dark theme. */
+.google-attrib{color:#e6ebf2;font-family:Inter,Roboto,sans-serif;font-weight:400}
+.source-line a.google-attrib,.footer-inner a.google-attrib{color:#e6ebf2;border-bottom-color:rgba(230,235,242,.35)}
 
 /* Hourly panel + chart */
 .hourly-panel{padding:1.2rem 1.2rem 1.1rem}
