@@ -60,7 +60,7 @@ ClimateShield gives you a live environmental snapshot for **your current locatio
 
 ## 🔁 How it works
 
-### Request flow (animated)
+### Request flow
 
 Follow the coral dot: it travels the same path a real request takes through the project. This is a looping illustration, not a live data feed.
 
